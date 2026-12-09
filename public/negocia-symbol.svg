@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Símbolo da NegocIA</title>
+  <desc>Monograma abstrato em forma de conexão ascendente nas cores azul e violeta.</desc>
+  <defs>
+    <linearGradient id="navy" x1="80" x2="398" y1="334" y2="150" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#080D32"/>
+      <stop offset="1" stop-color="#151D56"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="238" x2="430" y1="354" y2="145" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4C0DFF"/>
+      <stop offset=".55" stop-color="#6C16FF"/>
+      <stop offset="1" stop-color="#8A36FF"/>
+    </linearGradient>
+  </defs>
+  <path d="M50 368 174 164c18-30 59-35 84-10l92 95c12 13 33 10 42-5l50-86 58 34-55 94c-32 55-108 65-153 19l-78-81-88 144H50Z" fill="url(#navy)"/>
+  <path d="m214 368 48-79 66 68c4 4 8 8 13 11H214Z" fill="url(#violet)"/>
+  <path d="m332 153 77-1-56 96c-1 3-3 5-6 6l-45-47 30-54Z" fill="url(#violet)"/>
+</svg>
