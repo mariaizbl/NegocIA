@@ -628,8 +628,7 @@ try {
     assert.ok(!(own.json.patients || []).some((p) => p.clinicId === clinicA.id || p.clinic_id === clinicA.id));
 
     const agency = await httpJson("/api/admin/agency/clinics", { headers: { Cookie: intruderCookie } });
-    assert.equal(agency.status, 200);
-    assert.ok(agency.json.clinics.every((c) => c.id !== clinicA.id), "Agencia nao pode listar clinica alheia");
+    assert.equal(agency.status, 403, "agencia e do suporte");
 
     const del = await httpJson(`/api/admin/agency/clinics/${clinicA.id}`, {
       method: "DELETE",
@@ -643,8 +642,7 @@ try {
       headers: { "Content-Type": "application/json", Cookie: intruderCookie },
       body: JSON.stringify({ name: "Clone Pirata", sourceClinicId: clinicA.id, cloneSampleData: true }),
     });
-    assert.equal(clone.status, 201);
-    assert.notEqual(clone.json.clonedFrom, clinicA.id, "Nao pode clonar clinica alheia");
+    assert.equal(clone.status, 403, "clonar clinica e do suporte");
 
     const denied = db
       .prepare("SELECT COUNT(*) AS n FROM audit_log WHERE user_id = ? AND action = 'access.denied_clinic'")
@@ -669,7 +667,7 @@ try {
 
     const same = await httpJson("/api/admin/api-keys", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: intruderCookie, Origin: BASE },
+      headers: { "Content-Type": "application/json", Cookie: adminCookie, Origin: BASE },
       body: JSON.stringify({ name: "legitima" }),
     });
     assert.equal(same.status, 201, JSON.stringify(same.json));
@@ -768,7 +766,7 @@ try {
     db.prepare(
       "INSERT INTO users (id, name, email, password_hash, role, default_clinic_id, active, created_at) VALUES (?, 'Dona A', ?, ?, 'owner', ?, 1, ?)",
     ).run(ownerId, owner.email, hashPassword(owner.password), clinicA.id, new Date().toISOString());
-    db.prepare("INSERT INTO clinic_members (user_id, clinic_id, role, created_at) VALUES (?, ?, 'owner', ?)").run(
+    db.prepare("INSERT INTO clinic_members (user_id, clinic_id, role, accesses, created_at) VALUES (?, ?, 'owner', 'gestao,suporte', ?)").run(
       ownerId,
       clinicA.id,
       new Date().toISOString(),
@@ -888,8 +886,10 @@ try {
     const peek = await httpJson(`/api/admin/whatsapp/conversations/${convA.id}/messages`, { headers: { Cookie: intruderNow } });
     assert.equal(peek.status, 404, "Id de conversa alheia nao abre");
 
-    const cfgB = await httpJson("/api/admin/whatsapp/config", { headers: { Cookie: intruderNow } });
-    const tokenB = new URL(cfgB.json.webhook.url).searchParams.get("token");
+    // Dono sem suporte nao ve config/token nem da propria clinica.
+    assert.equal((await httpJson("/api/admin/whatsapp/config", { headers: { Cookie: intruderNow } })).status, 403);
+    db.prepare("INSERT OR IGNORE INTO wa_connections (clinic_id, provider, config_enc, webhook_token, updated_at) VALUES (?, 'baileys', '', 'token-da-clinica-b', ?)").run(intruder.clinicId, new Date().toISOString());
+    const tokenB = db.prepare("SELECT webhook_token FROM wa_connections WHERE clinic_id = ?").get(intruder.clinicId).webhook_token;
     const inject = await httpJson(`/api/public/whatsapp/${clinicA.id}/webhook?token=${tokenB}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1135,9 +1135,7 @@ try {
     const read = await httpJson("/api/admin/whatsapp/ai", { headers: { Cookie: intruderNow, "X-Clinic-Id": clinicA.id } });
     assert.equal(read.status, 403);
     const own = await httpJson("/api/admin/whatsapp/ai", { headers: { Cookie: intruderNow } });
-    assert.equal(own.status, 200);
-    assert.equal(own.json.provider.hasApiKey, false, "Chave da clinica A nao aparece para a clinica B");
-    assert.equal(own.json.settings.autoReply, false, "IA comeca desligada");
+    assert.equal(own.status, 403, "sem suporte, nem a propria IA abre");
   });
 
   // ======================================================================
@@ -2152,15 +2150,12 @@ try {
     assert.equal(rep.json.byProfessional.find((x) => x.professionalId === prof.id).completed, 2);
     assert.equal((await httpJson("/api/admin/reports/month?month=2030-13", { headers: H })).json.month.length, 7, "Mês inválido cai no mês atual");
 
-    // Relatório é da gestão. A recepção fecha contrato com paciente; convênio continua com a gestão.
+    // Relatório e contratos são do financeiro/gestão; recepção só gera Pix e dá baixa na parcela.
     const rita = await loginAs("rita@clinica-a.com", "senha-inicial-forte");
     const RH = { "Content-Type": "application/json", Cookie: rita.cookie };
     assert.equal((await httpJson("/api/admin/reports/month", { headers: RH })).status, 403);
-    const ritaList = await httpJson("/api/admin/contracts?kind=convenio", { headers: RH });
-    assert.equal(ritaList.status, 200, "Recepção lista contratos");
-    assert.ok(ritaList.json.contracts.every((c) => c.kind === "paciente"), "Recepção só vê contrato de paciente");
-    assert.equal((await httpJson("/api/admin/contracts", { method: "POST", headers: RH, body: JSON.stringify({ kind: "convenio", title: "X" }) })).status, 403, "Recepção não cria convênio");
-    assert.equal((await httpJson("/api/admin/contracts", { method: "POST", headers: RH, body: JSON.stringify({ kind: "paciente", title: "Pacote", items: [] }) })).json.code, "INVALID_PATIENT", "Recepção cria contrato de paciente");
+    assert.equal((await httpJson("/api/admin/contracts", { headers: RH })).status, 403, "Recepção não lista contratos");
+    assert.equal((await httpJson("/api/admin/contracts", { method: "POST", headers: RH, body: JSON.stringify({ kind: "paciente", title: "Pacote", items: [] }) })).status, 403, "Recepção não cria contrato");
     assert.equal((await httpJson("/api/admin/contracts/payers", { headers: RH })).status, 200);
 
     // Contrato de paciente: rascunho -> ativo gera parcelas; valor travado; cancelar cancela o que falta.
@@ -2669,6 +2664,58 @@ try {
     assert.equal((await httpJson(`/api/admin/tv/chave?slug=${clinicA.slug}`, { headers: enf })).status, 403);
     assert.equal((await httpJson(`/api/public/tv/${clinicA.slug}`)).status, 401);
     assert.equal((await httpJson(`/api/public/tv/${clinicA.slug}?k=${encodeURIComponent(k.json.key)}`)).status, 200);
+  });
+
+
+  await test("RBAC por função: financeiro, gestão sem token, suporte com token, médico chama na TV", async () => {
+    const now = new Date().toISOString();
+    const criar = (id, email, role, accesses) => {
+      if (db.prepare("SELECT 1 FROM users WHERE id = ?").get(id)) return;
+      db.prepare("INSERT INTO users (id, name, email, password_hash, role, default_clinic_id, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)").run(id, email, email, hashPassword("senha-forte-da-equipe-1"), role, clinicA.id, now);
+      db.prepare("INSERT INTO clinic_members (user_id, clinic_id, role, accesses, created_at) VALUES (?, ?, ?, ?, ?)").run(id, clinicA.id, role, accesses, now);
+    };
+    criar("usr_rbac_fin", "fin@seg.test", "atendente", "financeiro");
+    criar("usr_rbac_sup", "sup@seg.test", "admin", "suporte");
+    criar("usr_rbac_med", "med@seg.test", "atendente", "profissional");
+    const H = async (email) => ({ "Content-Type": "application/json", Cookie: (await loginAs(email, "senha-forte-da-equipe-1")).cookie, "X-Clinic-Id": clinicA.id });
+    const fin = await H("fin@seg.test");
+    const sup = await H("sup@seg.test");
+    const med = await H("med@seg.test");
+    const adm = await H("adm@seg.test"); // gestao, sem suporte
+    const rec = await H("rec@seg.test");
+
+    // Financeiro: dinheiro sim, prontuário/token/agenda de marcar não.
+    assert.equal((await httpJson("/api/admin/finance/summary", { headers: fin })).status, 200);
+    assert.equal((await httpJson("/api/admin/contracts", { headers: fin })).status, 200);
+    assert.equal((await httpJson("/api/admin/reports/month", { headers: fin })).status, 200);
+    assert.equal((await httpJson("/api/admin/api-keys", { headers: fin })).status, 403);
+    assert.equal((await httpJson("/api/admin/whatsapp/config", { headers: fin })).status, 403);
+    assert.equal((await httpJson("/api/admin/appointments", { method: "POST", headers: fin, body: "{}" })).status, 403);
+    const pid = db.prepare("SELECT id FROM patients WHERE clinic_id = ? AND allergies != '' LIMIT 1").get(clinicA.id).id;
+    assert.equal((await httpJson(`/api/admin/patients/${pid}/notes`, { headers: fin })).status, 403, "financeiro sem prontuário");
+
+    // Gestão/dono sem suporte: clínica sim, segredo técnico não.
+    for (const url of ["/api/admin/api-keys", "/api/admin/webhooks", "/api/admin/whatsapp/config", "/api/admin/whatsapp/ai", "/api/admin/agency/clinics"]) {
+      assert.equal((await httpJson(url, { headers: adm })).status, 403, `gestão barrada em ${url}`);
+    }
+    assert.equal((await httpJson("/api/admin/finance/summary", { headers: adm })).status, 200);
+    assert.equal((await httpJson("/api/admin/acessos", { headers: adm })).status, 200, "gestão vê funcionários");
+    // Gestão não se promove a suporte.
+    assert.equal((await httpJson("/api/admin/acessos/usr_sec_adm", { method: "PUT", headers: adm, body: JSON.stringify({ accesses: ["gestao", "suporte"] }) })).status, 403);
+
+    // Suporte: técnico sim; e só ele concede suporte.
+    assert.equal((await httpJson("/api/admin/api-keys", { headers: sup })).status, 200);
+    assert.equal((await httpJson("/api/admin/whatsapp/config", { headers: sup })).status, 200);
+    assert.equal((await httpJson("/api/admin/acessos/usr_rbac_fin", { method: "PUT", headers: sup, body: JSON.stringify({ accesses: ["financeiro", "suporte"] }) })).status, 200);
+    assert.equal((await httpJson("/api/admin/acessos/usr_rbac_fin", { method: "PUT", headers: sup, body: JSON.stringify({ accesses: ["financeiro"] }) })).status, 200);
+
+    // Médico chama na TV; recepção não vê financeiro nem config.
+    const apt = db.prepare("SELECT id FROM appointments WHERE clinic_id = ? AND kind != 'block' LIMIT 1").get(clinicA.id);
+    if (apt) assert.equal((await httpJson(`/api/admin/appointments/${apt.id}/call-tv`, { method: "POST", headers: med, body: "{}" })).status, 200);
+    assert.equal((await httpJson("/api/admin/finance/summary", { headers: rec })).status, 403);
+    assert.equal((await httpJson("/api/admin/whatsapp/conversations", { headers: rec })).status, 200);
+    // Isolamento: financeiro da clínica A não entra na B.
+    if (clinicB) assert.equal((await httpJson("/api/admin/finance/summary", { headers: { ...fin, "X-Clinic-Id": clinicB.id } })).status, 403);
   });
 
   await test("LGPD: gestão baixa os dados do paciente; remover arquiva quem tem prontuário e apaga quem nunca foi atendido; recepção não faz nenhum dos dois", async () => {

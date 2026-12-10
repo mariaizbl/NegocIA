@@ -4,14 +4,14 @@
    Regra: nada de borda ou faixa colorida no card; a cor mora no ícone.
    ========================================================================== */
 :root {
-  --t-azul: #2f6bff;      --t-azul-s: #e6eeff;
-  --t-menta: #12a06a;     --t-menta-s: #def6ea;
-  --t-ambar: #c98a00;     --t-ambar-s: #fff3cf;
-  --t-lilas: #7a5cf0;     --t-lilas-s: #efeaff;
-  --t-agua: #0f9bc4;      --t-agua-s: #dcf3fa;
-  --t-grafite: #3a4357;   --t-grafite-s: #edf0f5;
-  --t-rosa: #d1497e;      --t-rosa-s: #fde8f1;
-  --cstat-sombra: 0 1px 2px rgba(16, 24, 40, 0.04), 0 14px 34px -16px rgba(16, 24, 40, 0.16);
+  --t-azul: #2f6bff;      --t-azul-s: #dde5f7;
+  --t-menta: #12a06a;     --t-menta-s: #d3eadc;
+  --t-ambar: #c98a00;     --t-ambar-s: #f3e8c9;
+  --t-lilas: #7a5cf0;     --t-lilas-s: #e9e1fb;
+  --t-agua: #0f9bc4;      --t-agua-s: #d7e9ef;
+  --t-grafite: #3a4357;   --t-grafite-s: #e5e2eb;
+  --t-rosa: #d1497e;      --t-rosa-s: #f3dde6;
+  --cstat-sombra: 0 1px 2px rgba(38, 30, 72, 0.05), 0 14px 34px -18px rgba(38, 30, 72, 0.18);
 }
 [data-theme="dark"] {
   --t-azul: #7c9dff;      --t-azul-s: rgba(124, 157, 255, 0.16);

@@ -1656,7 +1656,7 @@ export const api = {
         includeClinic: false,
       }),
     /** as: entrar como alguém da equipe demo (recepcao, enfermagem, medico). Sem as: a dona. */
-    demoLogin: (as?: "recepcao" | "enfermagem" | "medico") =>
+    demoLogin: (as?: "recepcao" | "enfermagem" | "medico" | "financeiro") =>
       request<AuthMeResponse>("/api/auth/demo-login", {
         method: "POST",
         body: as ? { as } : {},

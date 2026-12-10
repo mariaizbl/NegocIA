@@ -92,6 +92,7 @@ const fromHash = (): BlocoId | null => {
 
 export const AdminConexoes: React.FC<{ context: AdminContextResponse }> = ({ context }) => {
   const clinicId = context.clinic?.id;
+  const isSuporte = Boolean(context.clinics?.find((c) => c.id === clinicId)?.accesses?.includes("suporte"));
   const [status, setStatus] = useState<WaStatus | null>(null);
   const [config, setConfig] = useState<WaConfig | null>(null);
   const [selected, setSelected] = useState<WaProviderId>("baileys");
@@ -116,6 +117,7 @@ export const AdminConexoes: React.FC<{ context: AdminContextResponse }> = ({ con
   }, []);
 
   const load = useCallback(async () => {
+    if (!isSuporte) return;
     try {
       const [st, cfg] = await Promise.all([api.whatsapp.status(), api.whatsapp.getConfig()]);
       setStatus(st);
@@ -256,10 +258,12 @@ export const AdminConexoes: React.FC<{ context: AdminContextResponse }> = ({ con
           clinicId={context.clinic?.id}
           meId={context.user?.id}
           isOwner={context.clinics?.find((c) => c.id === context.clinic?.id)?.role === "owner"}
+          isSuporte={isSuporte}
           onNotice={flash}
         />
       </Bloco>
 
+      {isSuporte && (
       <Bloco
         id="whatsapp"
         icon={<MessageCircle size={18} />}
@@ -426,6 +430,7 @@ export const AdminConexoes: React.FC<{ context: AdminContextResponse }> = ({ con
       )}
 
       </Bloco>
+      )}
 
       <Bloco
         id="equipe"
@@ -438,6 +443,7 @@ export const AdminConexoes: React.FC<{ context: AdminContextResponse }> = ({ con
         <TeamPanel clinicId={context.clinic?.id} onNotice={flash} />
       </Bloco>
 
+      {isSuporte && (
       <Bloco
         id="ia"
         icon={<Bot size={18} />}
@@ -448,6 +454,7 @@ export const AdminConexoes: React.FC<{ context: AdminContextResponse }> = ({ con
       >
         <AiAssistantPanel clinicId={context.clinic?.id} onNotice={flash} />
       </Bloco>
+      )}
       </div>
     </div>
   );

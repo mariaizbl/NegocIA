@@ -439,7 +439,7 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
 
     // A dona da demonstracao tambem atende: gestao + consultorio, ligada ao cadastro dela na agenda.
     if (withDemoUser) {
-      db.prepare("UPDATE clinic_members SET accesses = 'gestao,profissional', professional_id = 'prof_helena' WHERE user_id = 'usr_admin' AND clinic_id = 'cli_helena'").run();
+      db.prepare("UPDATE clinic_members SET accesses = 'gestao,profissional,suporte', professional_id = 'prof_helena' WHERE user_id = 'usr_admin' AND clinic_id = 'cli_helena'").run();
     }
 
     const services = [

@@ -51,7 +51,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [setupToken, setSetupToken] = useState("");
   const [showPwd, setShowPwd] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [demoBusy, setDemoBusy] = useState<false | "gestao" | "recepcao" | "enfermagem" | "medico">(false);
+  const [demoBusy, setDemoBusy] = useState<false | "gestao" | "recepcao" | "enfermagem" | "medico" | "financeiro">(false);
   const [error, setError] = useState("");
 
   const strength = passwordStrengthLabel(password);
@@ -110,7 +110,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     }
   }
 
-  async function handleDemoLogin(as?: "recepcao" | "enfermagem" | "medico") {
+  async function handleDemoLogin(as?: "recepcao" | "enfermagem" | "medico" | "financeiro") {
     setError("");
     setDemoBusy(as || "gestao");
     try {
@@ -133,7 +133,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     const q = new URLSearchParams(window.location.search);
     if (!q.has("demo")) return;
     const as = q.get("demo");
-    void handleDemoLogin(as === "recepcao" || as === "enfermagem" || as === "medico" ? as : undefined);
+    void handleDemoLogin(as === "recepcao" || as === "enfermagem" || as === "medico" || as === "financeiro" ? as : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

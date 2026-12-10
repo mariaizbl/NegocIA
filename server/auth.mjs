@@ -230,10 +230,12 @@ export function resolveClinicForUser(db, req) {
  * - recepcao: agenda, fila, conversas, cadastro, tarefas, baixa do pagamento do dia. Nunca prontuario.
  * - enfermagem: fila, escuta inicial, prontuario.
  * - profissional: fila, atendimento, prontuario, exames.
- * - gestao: tudo (dono e administrador).
+ * - financeiro: Pix, caixa, orcamentos, contratos e relatorios. Nunca prontuario nem token.
+ * - gestao: tudo da clinica (dono e administrador), menos segredo tecnico.
+ * - suporte: NegocIA/superadmin — API, token, webhooks e integracoes tecnicas.
  * O seletor de espaco do painel e so interface: aqui vale a soma dos acessos da pessoa.
  */
-export const ACCESSES = ["recepcao", "enfermagem", "profissional", "gestao"];
+export const ACCESSES = ["recepcao", "enfermagem", "profissional", "financeiro", "gestao", "suporte"];
 
 export function parseAccesses(raw, role, professionalId = null) {
   const list = String(raw || "")
@@ -274,55 +276,77 @@ export function hasClinicalAccess(req) {
 
 export function hasAccess(req, ...names) {
   const a = req.clinicAccesses;
-  return Boolean(a && (a.has("gestao") || names.some((n) => a.has(n))));
+  return Boolean(a && (a.has("gestao") || a.has("suporte") || names.some((n) => a.has(n))));
 }
 
-/** Rotas de /api/admin que cada acesso alcanca. Gestao alcanca tudo. */
+/** Segredo tecnico (API/token/integracao): so suporte NegocIA, nem dono/gestao. */
+export function hasSuporte(req) {
+  return Boolean(req.clinicAccesses?.has("suporte"));
+}
+
+/** Rotas de /api/admin que cada acesso alcanca. Tecnico e so do suporte. */
 export function isAllowedByAccess(req) {
   const a = req.clinicAccesses || new Set();
-  if (a.has("gestao")) return true;
   const path = String(req.originalUrl || "").split("?")[0].replace(/^\/api\/admin/, "") || "/";
   const m = req.method;
   const R = a.has("recepcao");
+  const F = a.has("financeiro");
   const clinical = a.has("profissional") || a.has("enfermagem");
 
+  // API, token, webhook, agencia multi-clinica e conexao tecnica: so suporte NegocIA.
+  const tecnico =
+    /^\/(api-keys|webhooks|agency)(\/|$)/.test(path) ||
+    /^\/whatsapp\/(config|provider|connect|disconnect|webhook-token|agents)(\/|$)/.test(path) ||
+    /^\/whatsapp\/ai(\/|$)/.test(path) ||
+    /^\/sus\/(sync|packages|status|clinica|simulate|diff|municipios)(\/|$)/.test(path);
+  // Criar a propria clinica (primeiro acesso) e da gestao; listar/clonar/apagar agencia e do suporte.
+  if (path === "/agency/clinics" && m === "POST") return a.has("gestao") || a.has("suporte");
+  if (tecnico) {
+    // Gasto de IA e numero, nao segredo: financeiro e gestao tambem veem.
+    if (path === "/whatsapp/ai/gastos" && m === "GET") return F || a.has("gestao") || a.has("suporte");
+    return a.has("suporte");
+  }
+  if (a.has("gestao") || a.has("suporte")) return true;
+
   if (path === "/context") return m === "GET";
+  if (path === "/overview") return m === "GET" && F;
   // Fila, tarefas, exames e anexos: o roteador de atendimento confere acesso por acao.
-  if (/^\/(fila|tarefas|exames|anexos)(\/|$)/.test(path)) return true;
-  if (path === "/patients") return m === "GET" || m === "POST";
-  // Ficha: recepcao recebe a versao sem dado clinico e nao grava campo clinico (ver filtros).
-  if (/^\/patients\/[^/]+$/.test(path)) return m === "GET" || m === "PATCH";
+  if (/^\/(fila|tarefas|exames|anexos)(\/|$)/.test(path)) return R || clinical;
+  if (path === "/patients") return m === "GET" ? R || clinical || F : m === "POST" && R;
+  // Ficha: recepcao/financeiro recebem a versao sem dado clinico e nao gravam campo clinico.
+  if (/^\/patients\/[^/]+$/.test(path)) return m === "GET" ? R || clinical || F : m === "PATCH" && (R || clinical);
   if (/^\/patients\/[^/]+\/stage$/.test(path)) return R;
   if (/^\/patients\/[^/]+\/notes(\/|$)/.test(path)) return clinical;
-  // Problemas do paciente: enfermagem vê; quem atende abre, resolve e reabre.
   if (/^\/patients\/[^/]+\/problemas(\/|$)/.test(path)) return m === "GET" ? clinical : a.has("profissional");
-  if (/^\/patients\/[^/]+\/proposals$/.test(path) || /^\/proposals(\/|$)/.test(path)) return R || a.has("profissional");
+  // Orcamentos: recepcao monta, financeiro cobra, profissional indica.
+  if (/^\/patients\/[^/]+\/proposals$/.test(path) || /^\/proposals(\/|$)/.test(path)) return R || F || a.has("profissional");
   if (path === "/appointments" || path.startsWith("/appointments/")) {
     if (R) return true;
-    return m === "GET";
+    if (/\/call-tv$/.test(path)) return m === "POST" && clinical;
+    if (/\/(status|checkin)$/.test(path)) return m === "POST" && clinical;
+    if (/\/confirm-deposit$/.test(path)) return m === "POST" && F;
+    if (/\/payer$/.test(path)) return m === "PUT" && F;
+    return m === "GET" && (clinical || F);
   }
-  if (path.startsWith("/whatsapp/")) return R;
+  // Conversas sim; configuracao do WhatsApp nunca (tecnico, acima).
+  if (path.startsWith("/whatsapp/")) {
+    if (!R) return false;
+    return /^\/whatsapp\/(conversations|team|status|media|recovery-send)(\/|$)/.test(path);
+  }
   if (/^\/sus\/(search|procedures|cids)(\/|$)/.test(path)) return clinical;
-  // Conferir se o SUS aceita o procedimento (idade, sexo, CID, profissão) antes de faturar.
   if (path === "/sus/validate") return m === "POST" && clinical;
-  // Meu perfil: cada pessoa vê e ajusta os próprios dados.
   if (path === "/me/perfil") return m === "GET" || m === "PUT";
-  // Minha foto: cada pessoa troca a própria (quem atende troca também a do site).
   if (path === "/midia/minha-foto") return m === "POST";
-  if (path === "/clinic-services") return m === "GET" && (clinical || R);
-  // Recepção fecha contrato com paciente e cobra as parcelas no Pix (o roteador barra convênio).
-  if (path === "/contracts") return R && (m === "GET" || m === "POST");
-  if (/^\/contracts\/[^/]+$/.test(path) && path !== "/contracts/payers") return R && (m === "GET" || m === "PUT" || m === "DELETE");
-  if (/^\/contracts\/[^/]+\/(status|parcelas\/[^/]+\/(pix|recebido))$/.test(path)) return R && m === "POST";
-  if (path === "/finance/pix-charge") return R && m === "POST";
-  // Caixa de hoje da recepção (o que ela recebeu, por forma de pagamento).
-  if (path === "/caixa/hoje") return R && m === "GET";
-  // Link da TV com o código (a rota confere se a pessoa é da recepção/gestão daquela clínica).
-  if (path === "/tv/chave") return m === "GET";
-  // Preço dos serviços para montar o pacote do contrato (só leitura).
-  if (path === "/studio/services") return R && m === "GET";
-  // Agenda: lista de convênios ativos para escolher quem paga o atendimento.
-  if (path === "/contracts/payers") return m === "GET" && (R || clinical);
+  if (path === "/clinic-services") return m === "GET" && (clinical || R || F);
+  // Financeiro: Pix, caixa, contratos, relatorios e recuperacao de valores.
+  if (/^\/finance(\/|$)/.test(path)) return F || (R && path === "/finance/pix-charge" && m === "POST");
+  if (/^\/reports(\/|$)/.test(path)) return F && m === "GET";
+  if (/^\/recovery(\/|$)/.test(path)) return F || R;
+  if (path === "/contracts/payers") return m === "GET" && (R || clinical || F);
+  if (/^\/contracts(\/|$)/.test(path)) return F || (R && /^\/contracts\/[^/]+\/parcelas\/[^/]+\/(pix|recebido)$/.test(path) && m === "POST");
+  if (path === "/caixa/hoje") return (R || F) && m === "GET";
+  if (path === "/tv/chave") return m === "GET" && (R || a.has("profissional"));
+  if (path === "/studio/services") return (R || F) && m === "GET";
   return false;
 }
 
@@ -334,7 +358,7 @@ function roleGuard(db, req, res, next) {
   return next();
 }
 
-export const VER_COMO = ["recepcao", "enfermagem", "profissional"];
+export const VER_COMO = ["recepcao", "enfermagem", "profissional", "financeiro"];
 
 /**
  * Modo visitante: a gestão vê o sistema como uma equipe (cabeçalho X-NegocIA-Ver-Como).
@@ -579,6 +603,7 @@ export const DEMO_TEAM = {
   recepcao: { id: "usr_demo_recepcao", email: "recepcao@demo.negocia.clinic", name: "Rita Souza", accesses: "recepcao", professionalId: null },
   enfermagem: { id: "usr_demo_enfermagem", email: "enfermagem@demo.negocia.clinic", name: "Enf. Lia Martins", accesses: "enfermagem", professionalId: null },
   medico: { id: "usr_demo_medico", email: "medico@demo.negocia.clinic", name: "Dr. Rafael Nogueira", accesses: "profissional", professionalId: "prof_rafael" },
+  financeiro: { id: "usr_demo_financeiro", email: "financeiro@demo.negocia.clinic", name: "Paula Financeiro", accesses: "financeiro", professionalId: null },
 };
 const DEMO_CLINIC_ID = "cli_helena";
 

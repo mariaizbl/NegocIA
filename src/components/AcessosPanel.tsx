@@ -4,8 +4,8 @@ import { api, ApiError, type MemberAccess } from "../lib/api";
 import { SPACES, type Access } from "../lib/spaces";
 import { startVerComo } from "../lib/ver-como";
 
-const ORDER: Access[] = ["recepcao", "enfermagem", "profissional", "gestao"];
-const VER_COMO: Array<"recepcao" | "enfermagem" | "profissional"> = ["recepcao", "enfermagem", "profissional"];
+const ORDER: Access[] = ["recepcao", "enfermagem", "profissional", "financeiro", "gestao", "suporte"];
+const VER_COMO: Array<"recepcao" | "enfermagem" | "profissional" | "financeiro"> = ["recepcao", "enfermagem", "profissional", "financeiro"];
 
 /** Senha inicial forte para o funcionário trocar depois. */
 function gerarSenha() {
@@ -26,8 +26,9 @@ export const AcessosPanel: React.FC<{
   clinicId?: string;
   meId?: string;
   isOwner?: boolean;
+  isSuporte?: boolean;
   onNotice: (tone: "ok" | "err", text: string) => void;
-}> = ({ clinicId, meId, isOwner = false, onNotice }) => {
+}> = ({ clinicId, meId, isOwner = false, isSuporte = false, onNotice }) => {
   const [members, setMembers] = useState<MemberAccess[] | null>(null);
   const [profs, setProfs] = useState<Prof[]>([]);
   const [draft, setDraft] = useState<Record<string, { accesses: Access[]; professionalId: string }>>({});
@@ -124,7 +125,7 @@ export const AcessosPanel: React.FC<{
     }
   };
 
-  const verComo = (access: "recepcao" | "enfermagem" | "profissional") => {
+  const verComo = (access: "recepcao" | "enfermagem" | "profissional" | "financeiro") => {
     if (!clinicId) return;
     startVerComo({ clinicId, access, professionalId: access === "profissional" ? verProf || profs[0]?.id || null : null });
     window.location.assign(`/admin/${SPACES[access].home}`);
@@ -149,6 +150,7 @@ export const AcessosPanel: React.FC<{
         <NovoFuncionario
           profs={profs}
           isOwner={isOwner}
+          isSuporte={isSuporte}
           onCancel={() => setNovo(false)}
           onDone={async (nome) => {
             setNovo(false);
@@ -178,7 +180,7 @@ export const AcessosPanel: React.FC<{
                 <div className="ac-chips" role="group" aria-label={`Equipes de ${m.name}`}>
                   {ORDER.map((a) => {
                     const on = d.accesses.includes(a);
-                    const locked = (m.role === "owner" && a === "gestao") || (a === "gestao" && !isOwner) || (lock && m.role !== "owner");
+                    const locked = (m.role === "owner" && a === "gestao") || (a === "gestao" && !isOwner && !isSuporte) || (a === "suporte" && !isSuporte) || (lock && m.role !== "owner");
                     return (
                       <button
                         key={a}
@@ -188,7 +190,9 @@ export const AcessosPanel: React.FC<{
                         title={
                           m.role === "owner" && a === "gestao"
                             ? "O dono da clínica sempre tem a gestão"
-                            : a === "gestao" && !isOwner
+                            : a === "suporte" && !isSuporte
+                              ? "Só o suporte NegocIA dá ou tira o suporte"
+                              : a === "gestao" && !isOwner
                               ? "Só o dono dá ou tira a gestão"
                               : undefined
                         }
@@ -351,10 +355,11 @@ export const AcessosPanel: React.FC<{
 const NovoFuncionario: React.FC<{
   profs: Prof[];
   isOwner: boolean;
+  isSuporte?: boolean;
   onCancel: () => void;
   onDone: (nome: string) => void | Promise<void>;
   onError: (text: string) => void;
-}> = ({ profs, isOwner, onCancel, onDone, onError }) => {
+}> = ({ profs, isOwner, isSuporte = false, onCancel, onDone, onError }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState(() => gerarSenha());
@@ -413,14 +418,14 @@ const NovoFuncionario: React.FC<{
         <div className="ac-chips" role="group" aria-label="Equipes do funcionário">
           {ORDER.map((a) => {
             const on = accesses.includes(a);
-            const locked = a === "gestao" && !isOwner;
+            const locked = (a === "gestao" && !isOwner && !isSuporte) || (a === "suporte" && !isSuporte);
             return (
               <button
                 key={a}
                 type="button"
                 aria-pressed={on}
                 disabled={locked}
-                title={locked ? "Só o dono cadastra alguém na gestão" : undefined}
+                title={locked ? (a === "suporte" ? "Só o suporte NegocIA cadastra alguém do suporte" : "Só o dono cadastra alguém na gestão") : undefined}
                 className={`ac-chip c-${SPACES[a].color}${on ? " is-on" : ""}`}
                 onClick={() => setAccesses((x) => (on ? x.filter((y) => y !== a) : [...x, a]))}
               >

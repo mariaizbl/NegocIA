@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  CircleHelp,
   HeartHandshake,
   Kanban,
   Landmark,
@@ -18,6 +19,8 @@ import {
   Moon,
   Palette,
   Settings,
+  SlidersHorizontal,
+  UserRound,
   BookOpenCheck,
   UserCog,
   Radar,
@@ -249,11 +252,18 @@ export const AdminShell: React.FC<AdminShellProps> = ({
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 960px)").matches);
+  // No celular o menu abre sempre expandido, mesmo se no desktop ficou recolhido.
+  const compact = mini && !isNarrow;
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [cmdIndex, setCmdIndex] = useState(0);
   const cmdInputRef = useRef<HTMLInputElement | null>(null);
   const [remoteHits, setRemoteHits] = useState<CmdHit[]>([]);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profilePos, setProfilePos] = useState<{ left: number; bottom: number } | null>(null);
+  const profileBtnRef = useRef<HTMLButtonElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   const toggleMini = () => {
     setMini((prev) => {
@@ -268,6 +278,14 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   };
 
   useEffect(() => {
+    const mq = window.matchMedia("(max-width: 960px)");
+    const onChange = () => setIsNarrow(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -277,6 +295,10 @@ export const AdminShell: React.FC<AdminShellProps> = ({
       } else if (e.key === "Escape") {
         setCmdOpen(false);
         setMobileOpen(false);
+        setProfileOpen((open) => {
+          if (open) window.setTimeout(() => profileBtnRef.current?.focus(), 0);
+          return false;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -288,6 +310,45 @@ export const AdminShell: React.FC<AdminShellProps> = ({
       window.setTimeout(() => cmdInputRef.current?.focus(), 20);
     }
   }, [cmdOpen]);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!profileMenuRef.current?.contains(target) && !profileBtnRef.current?.contains(target)) {
+        setProfileOpen(false);
+      }
+    };
+    const close = () => setProfileOpen(false);
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("resize", close);
+    window.setTimeout(() => profileMenuRef.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus(), 20);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("resize", close);
+    };
+  }, [profileOpen]);
+
+  const toggleProfileMenu = () => {
+    if (profileOpen) {
+      setProfileOpen(false);
+      return;
+    }
+    const rect = profileBtnRef.current?.getBoundingClientRect();
+    if (rect) {
+      setProfilePos({
+        left: Math.max(12, Math.min(rect.right + 10, window.innerWidth - 276)),
+        bottom: Math.max(12, window.innerHeight - rect.bottom),
+      });
+    }
+    setProfileOpen(true);
+  };
+
+  const closeProfileAndGo = (sectionId: AdminSection) => {
+    setProfileOpen(false);
+    setMobileOpen(false);
+    navigate(adminPathFor(sectionId));
+  };
 
   const clinicSlug = clinic?.slug || clinics[0]?.slug || "dra-helena-vilar";
   const activeNav = NAV_ITEMS.find((item) => item.id === section) || NAV_ITEMS[0];
@@ -437,7 +498,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
   const groups = (["operacao", "pacientes", "faturamento", "crescimento", "sistema"] as NavDef["group"][]).filter((g) => NAV_ITEMS.some((i) => i.group === g));
 
   return (
-    <div className={`negocia-shell fx-shell${mini ? " is-mini" : ""}`}>
+    <div className={`negocia-shell fx-shell${compact ? " is-compact" : ""}`}>
       {mobileOpen && (
         <button
           type="button"
@@ -461,18 +522,18 @@ export const AdminShell: React.FC<AdminShellProps> = ({
               title="NegocIA — Raio-X do Dia"
             >
               <span className="fx-brand-mark" aria-hidden="true">
-                <NegocIALogo size={18} />
+                <NegocIALogo size={28} />
               </span>
-              {!mini && <span className="fx-brand-name">NegocIA</span>}
+              {!compact && <span className="fx-brand-name">NegocIA</span>}
             </button>
             <button
               type="button"
               className="px-icon-btn px-collapse"
               onClick={toggleMini}
-              aria-label={mini ? "Expandir menu lateral" : "Recolher menu lateral"}
-              title={mini ? "Expandir menu" : "Recolher menu"}
+              aria-label={compact ? "Expandir menu lateral" : "Recolher menu lateral"}
+              title={compact ? "Expandir menu" : "Recolher menu"}
             >
-              {mini ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+              {compact ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             </button>
           </div>
 
@@ -480,13 +541,13 @@ export const AdminShell: React.FC<AdminShellProps> = ({
             <span className={`px-clinic-avatar${clinic?.logoUrl ? " has-logo" : ""}`} aria-hidden="true">
               {clinic?.logoUrl ? <img src={clinic.logoUrl} alt="" /> : getInitials(clinic?.name || user.name)}
             </span>
-            {!mini && (
+            {!compact && (
               <span className="px-clinic-meta">
                 <span className="px-clinic-name">{clinic?.name || "Clínica"}</span>
                 <span className="px-clinic-sub">{clinic?.specialty || user.email}</span>
               </span>
             )}
-            {!mini && clinics.length > 1 && <ChevronDown size={15} className="px-clinic-chev" aria-hidden="true" />}
+            {!compact && clinics.length > 1 && <ChevronDown size={15} className="px-clinic-chev" aria-hidden="true" />}
             <select
               className="px-clinic-select"
               aria-label="Selecionar clínica ativa"
@@ -514,16 +575,16 @@ export const AdminShell: React.FC<AdminShellProps> = ({
             title="Busca rápida (Ctrl+K)"
           >
             <Search size={15} strokeWidth={2} />
-            {!mini && (
+            {!compact && (
               <>
-                <span className="px-search-text">Buscar</span>
+                <span className="px-search-text">Busca rápida</span>
                 <kbd className="px-kbd">⌘K</kbd>
               </>
             )}
           </button>
 
           {accesses.length > 1 && (
-            <div className={`px-spaces${mini ? " is-mini" : ""}`} role="radiogroup" aria-label="Espaço de trabalho">
+            <div className={`px-spaces${compact ? " is-compact" : ""}`} role="radiogroup" aria-label="Espaço de trabalho">
               {accesses.map((a) => {
                 const def = SPACES[a];
                 const on = a === space;
@@ -541,31 +602,22 @@ export const AdminShell: React.FC<AdminShellProps> = ({
                     }}
                   >
                     <span className="px-space-dot" aria-hidden="true" />
-                    {!mini && <span>{def.label}</span>}
+                    {!compact && <span>{def.label}</span>}
                   </button>
                 );
               })}
             </div>
           )}
-          {accesses.length === 1 && !mini && (
+          {accesses.length === 1 && !compact && (
             <div className={`px-space-tag c-${spaceDef.color}`}>
               <span className="px-space-dot" aria-hidden="true" />
               {spaceDef.label}
             </div>
           )}
-          {!mini && (
-            <div className="px-user" title={user.email}>
-              {user.avatarUrl ? <img className="px-user-photo" src={user.avatarUrl} alt="" /> : null}
-              <span>
-                Entrou como <strong>{user.name}</strong>
-              </span>
-            </div>
-          )}
-
           <nav className="fx-nav" aria-label="Módulos do painel">
             {groups.map((grp) => (
               <div key={grp} className="fx-nav-group">
-                {!mini && space === "gestao" && <div className="fx-nav-group-label">{GROUP_LABELS[grp]}</div>}
+                {!compact && <div className="fx-nav-group-label">{GROUP_LABELS[grp]}</div>}
                 {NAV_ITEMS.filter((i) => i.group === grp).map((item) => {
                   const Icon = item.icon;
                   const active = item.id === section;
@@ -575,7 +627,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
                       href={adminPathFor(item.id)}
                       className={`fx-nav-item${active ? " is-active" : ""}`}
                       aria-current={active ? "page" : undefined}
-                      title={mini ? item.label : undefined}
+                      title={compact ? item.label : undefined}
                       onClick={(e) => {
                         e.preventDefault();
                         navigate(adminPathFor(item.id));
@@ -585,14 +637,53 @@ export const AdminShell: React.FC<AdminShellProps> = ({
                       <span className="fx-nav-icon" aria-hidden="true">
                         <Icon size={18} strokeWidth={active ? 2.1 : 1.75} />
                       </span>
-                      {!mini && <span className="fx-nav-label">{item.label}</span>}
-                      {!mini && renderBadge(item.id)}
+                      {!compact && <span className="fx-nav-label">{item.label}</span>}
+                      {renderBadge(item.id)}
                     </a>
                   );
                 })}
               </div>
             ))}
           </nav>
+
+          {!compact && (
+            <section className="px-help-card" aria-label="Ajuda do NegocIA">
+              <span className="px-help-icon" aria-hidden="true"><Sparkles size={16} strokeWidth={2} /></span>
+              <strong>Central NegocIA</strong>
+              <p>Busca, atalhos e ajustes da clínica em um só lugar.</p>
+              <button
+                type="button"
+                className="px-help-btn"
+                onClick={() => { setCmdOpen(true); setCmdQuery(""); setMobileOpen(false); }}
+              >
+                <CircleHelp size={15} strokeWidth={2} /> Abrir busca rápida
+              </button>
+            </section>
+          )}
+
+          <div className="px-profile-wrap">
+            <button
+              ref={profileBtnRef}
+              type="button"
+              className={`px-profile-btn${profileOpen ? " is-open" : ""}`}
+              onClick={toggleProfileMenu}
+              aria-haspopup="menu"
+              aria-expanded={profileOpen}
+              aria-controls="negocia-profile-menu"
+              title={compact ? `${user.name} — ${user.email}` : undefined}
+            >
+              <span className="px-profile-avatar" aria-hidden="true">
+                {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : getInitials(user.name)}
+              </span>
+              {!compact && (
+                <span className="px-profile-meta">
+                  <span className="px-profile-name">{user.name}</span>
+                  <span className="px-profile-email">{user.email}</span>
+                </span>
+              )}
+              {!compact && <ChevronDown size={15} className="px-profile-chev" aria-hidden="true" />}
+            </button>
+          </div>
 
           <div className="px-foot">
             {tvOk && (
@@ -625,9 +716,6 @@ export const AdminShell: React.FC<AdminShellProps> = ({
               aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
             >
               {theme === "dark" ? <Sun size={16} strokeWidth={1.9} /> : <Moon size={16} strokeWidth={1.9} />}
-            </button>
-            <button type="button" className="px-icon-btn" onClick={onLogout} title="Sair do painel" aria-label="Sair do painel">
-              <LogOut size={16} strokeWidth={1.9} />
             </button>
           </div>
         </aside>
@@ -662,6 +750,57 @@ export const AdminShell: React.FC<AdminShellProps> = ({
           <div className="negocia-main-inner fx-main-inner">{children}</div>
         </main>
       </div>
+
+      {profileOpen && profilePos && (
+        <div
+          ref={profileMenuRef}
+          id="negocia-profile-menu"
+          className="px-profile-menu"
+          role="menu"
+          aria-label="Menu do usuário"
+          style={{ left: profilePos.left, bottom: profilePos.bottom }}
+          onKeyDown={(e) => {
+            const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[role='menuitem']"));
+            const idx = items.indexOf(document.activeElement as HTMLElement);
+            if (e.key === "ArrowDown") { e.preventDefault(); items[(idx + 1) % items.length]?.focus(); }
+            if (e.key === "ArrowUp") { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus(); }
+            if (e.key === "Home") { e.preventDefault(); items[0]?.focus(); }
+            if (e.key === "End") { e.preventDefault(); items[items.length - 1]?.focus(); }
+          }}
+        >
+          <div className="px-profile-menu-head">
+            <span className="px-profile-avatar" aria-hidden="true">
+              {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : getInitials(user.name)}
+            </span>
+            <span className="px-profile-meta">
+              <span className="px-profile-name">{user.name}</span>
+              <span className="px-profile-email">{user.email}</span>
+            </span>
+          </div>
+          {NAV_ITEMS.some((i) => i.id === "perfil") && (
+            <button type="button" role="menuitem" className="px-profile-item" onClick={() => closeProfileAndGo("perfil")}>
+              <UserRound size={16} strokeWidth={1.9} /> Meu perfil
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            className="px-profile-item"
+            onClick={() => { onToggleTheme(); setProfileOpen(false); }}
+          >
+            <SlidersHorizontal size={16} strokeWidth={1.9} /> Preferências: tema {theme === "dark" ? "claro" : "escuro"}
+          </button>
+          {NAV_ITEMS.some((i) => i.id === "configuracoes") && (
+            <button type="button" role="menuitem" className="px-profile-item" onClick={() => closeProfileAndGo("configuracoes")}>
+              <Settings size={16} strokeWidth={1.9} /> Configurações
+            </button>
+          )}
+          <div className="px-profile-sep" role="separator" />
+          <button type="button" role="menuitem" className="px-profile-item" onClick={() => { setProfileOpen(false); onLogout(); }}>
+            <LogOut size={16} strokeWidth={1.9} /> Sair
+          </button>
+        </div>
+      )}
 
       {/* ================= COMMAND PALETTE (CTRL+K) ================= */}
       {cmdOpen && (

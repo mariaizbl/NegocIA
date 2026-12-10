@@ -532,7 +532,27 @@ export function openDatabase(dbPath = process.env.NEGOCIA_DB_PATH || DEFAULT_DB_
   // Serviço ligado ao procedimento da tabela SUS (SIGTAP): código de 10 dígitos e o nome oficial.
   ensureColumn(db, "services", "sigtap_code", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "services", "sigtap_name", "TEXT NOT NULL DEFAULT ''");
+  migrateSuporteAccess(db);
   return db;
+}
+
+/**
+ * RBAC: API/token/integracao viraram acesso "suporte" (so NegocIA).
+ * Quem ja era dono antes disso ganha suporte uma unica vez, para nao perder
+ * o que ja configurava; dono novo nasce sem suporte. Marcador evita re-conceder.
+ */
+function migrateSuporteAccess(db) {
+  db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL)");
+  if (db.prepare("SELECT 1 FROM schema_migrations WHERE id = 'suporte-access-v1'").get()) return;
+  const owners = db.prepare("SELECT user_id, clinic_id, accesses FROM clinic_members WHERE role = 'owner'").all();
+  const upd = db.prepare("UPDATE clinic_members SET accesses = ? WHERE user_id = ? AND clinic_id = ?");
+  for (const o of owners) {
+    const list = String(o.accesses || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (!list.includes("gestao")) list.push("gestao");
+    if (!list.includes("suporte")) list.push("suporte");
+    upd.run(list.join(","), o.user_id, o.clinic_id);
+  }
+  db.prepare("INSERT INTO schema_migrations (id, applied_at) VALUES ('suporte-access-v1', ?)").run(new Date().toISOString());
 }
 
 function ensureColumn(db, tableName, columnName, columnDef) {

@@ -1,5 +1,5 @@
 import express from "express";
-import { createActiveClinicMiddleware, createRequireAuth } from "./auth.mjs";
+import { createActiveClinicMiddleware, createRequireAuth, hasSuporte } from "./auth.mjs";
 import { conversationScope } from "./atendimento.mjs";
 import { recordRecoveryAction } from "./routes-growth.mjs";
 import { generatePixPayload, makePixTxid } from "./pix.mjs";
@@ -100,7 +100,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
       .get(id, req.clinic.id, ...scope.params);
   };
   const notFound = (res) => res.status(404).json({ error: "Conversa não encontrada.", code: "NOT_FOUND" });
-  const seesAll = (req) => Boolean(req.clinicAccesses?.has("gestao"));
+  const seesAll = (req) => Boolean(req.clinicAccesses?.has("gestao") || req.clinicAccesses?.has("suporte"));
   // Equipe + o que esta pessoa alcanca (a tela usa para montar a barra de setores).
   const teamFor = (req) => {
     const t = team.getTeam(req.clinic.id, req.user.id);
@@ -119,8 +119,15 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   const fullContact = (id) => db.prepare(`${CONTACT_SELECT} WHERE c.id = ?`).get(id);
   // Configuração da clínica: dono, administrador ou quem é da equipe Gestão.
   const requireManager = (req, res) => {
-    if (!req.verComo && (req.clinicAccesses?.has("gestao") || team.getTeam(req.clinic.id, req.user.id).canManage)) return true;
+    if (!req.verComo && (req.clinicAccesses?.has("gestao") || req.clinicAccesses?.has("suporte") || team.getTeam(req.clinic.id, req.user.id).canManage)) return true;
     res.status(403).json({ error: "Só o dono ou um administrador da clínica pode mudar isso.", code: "FORBIDDEN" });
+    return false;
+  };
+
+  // Conexao/token/IA: so suporte NegocIA (gestao da clinica nao ve segredo).
+  const requireSuporte = (req, res) => {
+    if (!req.verComo && hasSuporte(req)) return true;
+    res.status(403).json({ error: "Só o suporte NegocIA mexe em API, token e integrações.", code: "SUPORTE_ONLY" });
     return false;
   };
 
@@ -204,7 +211,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   // ---------------- Agentes de IA ----------------
 
   router.post("/agents", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     try {
       const agent = ai.saveAgent(req.clinic.id, { ...(req.body || {}), id: undefined });
       audit(db, req, "ai.agent_created", { meta: { agentId: agent.id } });
@@ -215,7 +222,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.put("/agents/:agentId", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     try {
       ai.saveAgent(req.clinic.id, { ...(req.body || {}), id: String(req.params.agentId) });
       audit(db, req, "ai.agent_saved", { meta: { agentId: req.params.agentId } });
@@ -226,7 +233,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.delete("/agents/:agentId", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     try {
       ai.deleteAgent(req.clinic.id, String(req.params.agentId));
       audit(db, req, "ai.agent_deleted", { meta: { agentId: req.params.agentId } });
@@ -243,7 +250,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   // ---------------- IA ----------------
 
   router.get("/ai", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     ai.rememberPublicBaseUrl(req.clinic.id, baseOrigin(req));
     res.json({
       provider: ai.getPublicProviderConfig(req.clinic.id),
@@ -258,12 +265,14 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
 
   /** Gasto com IA (Financeiro). */
   router.get("/ai/gastos", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!(req.clinicAccesses?.has("financeiro") || req.clinicAccesses?.has("gestao") || hasSuporte(req))) {
+      return res.status(403).json({ error: "Gasto de IA fica com o financeiro e a gestão.", code: "FORBIDDEN" });
+    }
     res.json(ai.gastos(req.clinic.id));
   });
 
   router.put("/ai/provider", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     try {
       const out = ai.saveProviderConfig(req.clinic.id, req.body || {});
       audit(db, req, "ai.provider_saved", { meta: { provider: out.provider } });
@@ -274,19 +283,19 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.put("/ai/settings", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     const out = ai.saveSettings(req.clinic.id, { ...(req.body || {}), publicBaseUrl: baseOrigin(req) });
     audit(db, req, "ai.settings_saved", { meta: { autoReply: out.autoReply } });
     res.json(out);
   });
 
   router.post("/ai/test", async (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     res.json(await ai.testConnection(req.clinic.id));
   });
 
   router.get("/config", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     const conn = wa.getConnection(req.clinic.id);
     res.json({
       ...wa.getPublicConfig(req.clinic.id),
@@ -298,7 +307,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.put("/config", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     try {
       const provider = String(req.body?.provider || "");
       const out = wa.saveConfig(req.clinic.id, provider, req.body?.fields || {});
@@ -310,7 +319,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.post("/provider", async (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     try {
       const provider = String(req.body?.provider || "");
       if (provider !== "baileys") await wa.disconnect(req.clinic.id);
@@ -323,7 +332,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.post("/connect", async (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     wa.setActiveProvider(req.clinic.id, "baileys");
     await wa.connect(req.clinic.id);
     audit(db, req, "whatsapp.connect");
@@ -331,7 +340,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.post("/disconnect", async (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     const wipe = Boolean(req.body?.wipe);
     await wa.disconnect(req.clinic.id, { wipe });
     audit(db, req, "whatsapp.disconnect", { meta: { wipe } });
@@ -339,7 +348,7 @@ export function createWhatsAppAdminRouter(db, wa, ai, team) {
   });
 
   router.post("/webhook-token/rotate", (req, res) => {
-    if (!requireManager(req, res)) return;
+    if (!requireSuporte(req, res)) return;
     wa.rotateWebhookToken(req.clinic.id);
     audit(db, req, "whatsapp.webhook_token_rotated");
     res.json({ ok: true });

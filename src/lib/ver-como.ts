@@ -1,7 +1,7 @@
 // Modo visitante: a gestão olha o sistema como uma equipe. Fica só nesta aba (sessionStorage).
 // Quem garante o que aparece é o servidor (cabeçalho X-NegocIA-Ver-Como); nada é gravado nesse modo.
 
-export type VerComo = { clinicId: string; access: "recepcao" | "enfermagem" | "profissional"; professionalId?: string | null };
+export type VerComo = { clinicId: string; access: "recepcao" | "enfermagem" | "profissional" | "financeiro"; professionalId?: string | null };
 
 const KEY = "negocia_ver_como";
 
@@ -10,7 +10,7 @@ export function readVerComo(): VerComo | null {
     const raw = window.sessionStorage.getItem(KEY);
     if (!raw) return null;
     const v = JSON.parse(raw) as VerComo;
-    return v && v.clinicId && ["recepcao", "enfermagem", "profissional"].includes(v.access) ? v : null;
+    return v && v.clinicId && ["recepcao", "enfermagem", "profissional", "financeiro"].includes(v.access) ? v : null;
   } catch {
     return null;
   }

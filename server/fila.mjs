@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import express from "express";
 import fs from "node:fs";
 import path from "node:path";
-import { hasAccess, hasClinicalAccess, parseAccesses, ACCESSES } from "./auth.mjs";
+import { hasAccess, hasClinicalAccess, hasSuporte, parseAccesses, ACCESSES } from "./auth.mjs";
 import { hashPassword, makeId, normalizePhoneDigits, safeJsonParse } from "./db.mjs";
 import { audit } from "./security.mjs";
 import { generatePixQr, makePixTxid } from "./pix.mjs";
@@ -961,13 +961,17 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
 
   router.put("/acessos/:userId", (req, res) => {
     if (!hasAccess(req)) return deny(res, "Só a gestão muda acessos.");
-    const m = db.prepare("SELECT role, professional_id FROM clinic_members WHERE user_id = ? AND clinic_id = ?").get(req.params.userId, req.clinic.id);
+    const m = db.prepare("SELECT role, accesses, professional_id FROM clinic_members WHERE user_id = ? AND clinic_id = ?").get(req.params.userId, req.clinic.id);
     if (!m) return res.status(404).json({ error: "Pessoa não encontrada na equipe.", code: "NOT_FOUND" });
     const list = (Array.isArray(req.body?.accesses) ? req.body.accesses : []).filter((a) => ACCESSES.includes(a));
     if (!list.length) return res.status(400).json({ error: "Escolha ao menos um acesso.", code: "EMPTY" });
     if (m.role === "owner" && !list.includes("gestao")) return res.status(400).json({ error: "O dono da clínica sempre mantém a gestão.", code: "OWNER_NEEDS_GESTAO" });
+    const tinhaSuporte = parseAccesses(m.accesses, m.role, m.professional_id).has("suporte");
+    if ((tinhaSuporte || list.includes("suporte")) && !hasSuporte(req)) {
+      return deny(res, "Só o suporte NegocIA dá ou tira o acesso de suporte.");
+    }
     const alvoGestao = m.role === "owner" || m.role === "admin";
-    if ((alvoGestao || list.includes("gestao")) && m.role !== "owner" && req.clinicRole !== "owner") {
+    if ((alvoGestao || list.includes("gestao")) && m.role !== "owner" && req.clinicRole !== "owner" && !hasSuporte(req)) {
       return deny(res, "Só o dono da clínica dá ou tira o acesso de gestão.");
     }
     let professionalId = null;
@@ -985,7 +989,7 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
       professionalId = out.id;
     }
     // Atendente passa a ser so um nome antigo para "recepcao"; o papel fica coerente com a gestao.
-    const role = m.role === "owner" ? "owner" : list.includes("gestao") ? "admin" : "atendente";
+    const role = m.role === "owner" ? "owner" : list.includes("gestao") || list.includes("suporte") ? "admin" : "atendente";
     db.prepare("UPDATE clinic_members SET accesses = ?, professional_id = ?, role = ? WHERE user_id = ? AND clinic_id = ?").run(list.join(","), professionalId, role, req.params.userId, req.clinic.id);
     audit(db, req, "staff.accesses_changed", { meta: { userId: req.params.userId, accesses: list } });
     return res.json({ ok: true, accesses: list, professionalId, professionalCreated, role });
@@ -996,9 +1000,10 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
   /** Pode mexer nesta pessoa? Ninguém mexe no dono nem em si mesmo por aqui; só o dono mexe em quem é da gestão. */
   function podeMexer(req, res, userId) {
     if (!hasAccess(req)) return deny(res, "Só a gestão cuida dos funcionários."), null;
-    const m = db.prepare("SELECT role FROM clinic_members WHERE user_id = ? AND clinic_id = ?").get(userId, req.clinic.id);
+    const m = db.prepare("SELECT role, accesses FROM clinic_members WHERE user_id = ? AND clinic_id = ?").get(userId, req.clinic.id);
     if (!m) return res.status(404).json({ error: "Pessoa não encontrada na equipe.", code: "NOT_FOUND" }), null;
     if (userId === req.user.id) return res.status(400).json({ error: "Para a sua própria conta, use o seu perfil.", code: "SELF" }), null;
+    if (parseAccesses(m.accesses, m.role).has("suporte") && !hasSuporte(req)) return deny(res, "Só o suporte NegocIA mexe em quem é do suporte."), null;
     if (m.role === "owner") return deny(res, "O dono da clínica não pode ser alterado por aqui."), null;
     if (m.role === "admin" && req.clinicRole !== "owner") return deny(res, "Só o dono da clínica mexe em quem é da gestão."), null;
     return m;
@@ -1017,8 +1022,9 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
     if (!name) return res.status(400).json({ error: "Informe o nome.", code: "INVALID_NAME" });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "E-mail inválido.", code: "INVALID_EMAIL" });
     if (!list.length) return res.status(400).json({ error: "Escolha ao menos uma equipe.", code: "EMPTY" });
-    if (list.includes("gestao") && req.clinicRole !== "owner") return deny(res, "Só o dono da clínica cadastra alguém na gestão.");
-    const role = list.includes("gestao") ? "admin" : "atendente";
+    if (list.includes("gestao") && req.clinicRole !== "owner" && !hasSuporte(req)) return deny(res, "Só o dono da clínica cadastra alguém na gestão.");
+    if (list.includes("suporte") && !hasSuporte(req)) return deny(res, "Só o suporte NegocIA cadastra alguém do suporte.");
+    const role = list.includes("gestao") || list.includes("suporte") ? "admin" : "atendente";
     let user = db.prepare("SELECT id, active FROM users WHERE email = ?").get(email);
     if (user && db.prepare("SELECT 1 FROM clinic_members WHERE user_id = ? AND clinic_id = ?").get(user.id, req.clinic.id)) {
       return res.status(409).json({ error: "Essa pessoa já faz parte da equipe.", code: "ALREADY_MEMBER" });

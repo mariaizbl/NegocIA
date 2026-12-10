@@ -12,6 +12,8 @@ const ACESSO: Record<string, { label: string; tone: "azul" | "menta" | "ambar" |
   profissional: { label: "Consultório", tone: "azul" },
   enfermagem: { label: "Enfermagem", tone: "ambar" },
   recepcao: { label: "Recepção", tone: "menta" },
+  financeiro: { label: "Financeiro", tone: "ambar" },
+  suporte: { label: "Suporte NegocIA", tone: "lilas" },
 };
 
 /** Atalhos do dia por equipe: o que cada uma mais abre. */
@@ -20,7 +22,7 @@ const ATALHOS: Record<string, Array<{ to: string; icon: ClinicIconName; tone: "a
     { to: "/admin/atendimentos", icon: "userList", tone: "azul", title: "Fila de hoje", sub: "Quem chegou e quem falta" },
     { to: "/admin/agenda", icon: "calendarDots", tone: "lilas", title: "Agenda", sub: "Marcar, remarcar, encaixar" },
     { to: "/admin/conversas", icon: "whatsapp", tone: "menta", title: "Conversas", sub: "WhatsApp da clínica" },
-    { to: "/admin/contratos", icon: "handshake", tone: "ambar", title: "Contratos e Pix", sub: "Pacotes e cobranças" },
+    { to: "/admin/pacientes", icon: "handshake", tone: "ambar", title: "Pacientes", sub: "Cadastro e orçamentos" },
   ],
   enfermagem: [
     { to: "/admin/atendimentos", icon: "heartbeat", tone: "rosa", title: "Escuta inicial", sub: "Sinais e prioridade" },
@@ -31,6 +33,15 @@ const ATALHOS: Record<string, Array<{ to: string; icon: ClinicIconName; tone: "a
     { to: "/admin/atendimentos", icon: "stethoscope", tone: "azul", title: "Minha fila", sub: "Chamar o próximo" },
     { to: "/admin/agenda", icon: "calendarCheck", tone: "lilas", title: "Minha agenda", sub: "Dia, semana e mês" },
     { to: "/admin/consulta", icon: "firstAid", tone: "agua", title: "Consulta SUS", sub: "CID e procedimentos" },
+  ],
+  financeiro: [
+    { to: "/admin/financeiro", icon: "chartUp", tone: "azul", title: "Financeiro", sub: "Pix, caixa e a receber" },
+    { to: "/admin/contratos", icon: "handshake", tone: "ambar", title: "Contratos", sub: "Pacotes e parcelas" },
+    { to: "/admin/relatorios", icon: "chartUp", tone: "lilas", title: "Relatórios", sub: "Fechamento do mês" },
+  ],
+  suporte: [
+    { to: "/admin/configuracoes", icon: "gear", tone: "agua", title: "Integrações", sub: "API, tokens e WhatsApp" },
+    { to: "/admin/agencia", icon: "monitor", tone: "lilas", title: "Agência", sub: "Clínicas e webhooks" },
   ],
   gestao: [
     { to: "/admin/dashboard", icon: "chartUp", tone: "azul", title: "Painel", sub: "Caixa e indicadores" },

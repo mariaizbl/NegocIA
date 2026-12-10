@@ -14,70 +14,72 @@
 :root {
   --azul-fundo-2: #151d56;
   --azul-fundo-1: #080d32;
-  --negocia-suave: #ffe8eb;
+  --negocia-suave: #f3dde1;
   --negocia: #ff4d63;
   --fonte-codigo: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* Superficies claras — Canvas cinza-gelo + Cards brancos puros + Sidebar escura fixa */
-  --fundo: #edf0f5;
-  --sidebar-bg: #ffffff;
-  --sidebar-surface: #f1f4f9;
-  --sidebar-ink: #0d1424;
-  --sidebar-muted: #69728a;
-  --sidebar-line: rgba(13, 20, 36, 0.07);
-  --superficie: #ffffff;
+  /* Superficies claras — off-white lilas/cinza quente, sem branco puro no uso diario */
+  --fundo: #e8e5ef;
+  --sidebar-bg: #f4f1f7;
+  --sidebar-surface: #e9e5f0;
+  --sidebar-ink: #171a2e;
+  --sidebar-muted: #5f657c;
+  --sidebar-line: rgba(45, 38, 82, 0.11);
+  --superficie: #f8f6fa;
   --superficie-escura: #1749f0;
   --superficie-escura-2: #2f5dff;
-  --rebaixo: #f3f5f9;
-  --hover: #eef2f8;
-  --backdrop: rgba(10, 16, 32, 0.46);
+  --rebaixo: #ece9f1;
+  --hover: #e3deeb;
+  --papel: var(--superficie);
+  --borda: var(--linha);
+  --backdrop: rgba(23, 20, 43, 0.46);
 
-  /* Tintas com contraste AA/AAA */
-  --tinta-1: #0d1424;
-  --tinta-2: #4c566b;
-  --tinta-3: #7f889c;
+  /* Tintas navy com contraste AA sobre fundo, menu e cards */
+  --tinta-1: #171a2e;
+  --tinta-2: #454d66;
+  --tinta-3: #5f657c;
 
   /* Divisores e bordas sutis (contraste vem das superficies, nao de linhas grossas) */
-  --linha: rgba(13, 20, 36, 0.07);
-  --linha-forte: rgba(13, 20, 36, 0.14);
-  --scroll-thumb: rgba(125, 133, 148, 0.28);
-  --scroll-thumb-hover: rgba(125, 133, 148, 0.5);
+  --linha: rgba(45, 38, 82, 0.10);
+  --linha-forte: rgba(45, 38, 82, 0.17);
+  --scroll-thumb: rgba(95, 101, 124, 0.30);
+  --scroll-thumb-hover: rgba(95, 101, 124, 0.52);
 
   /* Acao primaria — Carvao + Assinatura Verde-Lima (#d8f852) */
   --acao: #6c16ff;
   --acao-hover: #4c0dff;
-  --acao-suave: #f1eaff;
+  --acao-suave: #e9e1fb;
   --acao-texto: #ffffff;
-  --lima: #e3d6ff;
-  --lima-hover: #d3bfff;
+  --lima: #ddd0fa;
+  --lima-hover: #cdbcf5;
   --lima-tinta: #3a0aa8;
   --coral: #ff5a6a;
-  --coral-suave: #fff0f1;
+  --coral-suave: #f3dde1;
   --coral-tinta: #c42339;
 
   /* Estados semanticos */
   --ok: #0f8a55;
-  --ok-suave: #e5f7ee;
-  --ok-borda: #b5e8cf;
+  --ok-suave: #dcefe4;
+  --ok-borda: #a9d8bf;
   --alerta: #d45a14;
-  --alerta-suave: #fff3ea;
-  --alerta-borda: #ffd8bf;
+  --alerta-suave: #f7e8dc;
+  --alerta-borda: #ebc7ab;
   --erro: #e02d44;
-  --erro-suave: #fff0f2;
-  --erro-borda: #ffc9d1;
+  --erro-suave: #f7e1e5;
+  --erro-borda: #eab8c0;
   --info: #6c16ff;
-  --info-suave: #ecf1ff;
-  --info-borda: #c7d6ff;
+  --info-suave: #e6e2f5;
+  --info-borda: #c8bde8;
 
   /* Acentos editoriais suaves */
-  --pastel-menta: #ddf6e9;
+  --pastel-menta: #d3eadc;
   --pastel-menta-ink: #0c6a42;
-  --pastel-azul: #e3ebff;
+  --pastel-azul: #dde5f7;
   --pastel-azul-ink: #1a46d6;
-  --pastel-coral: #ffe9eb;
+  --pastel-coral: #f3dde1;
   --pastel-coral-ink: #b8213a;
-  --pastel-sol: #fff4d6;
+  --pastel-sol: #f3e8c9;
   --pastel-sol-ink: #7a4b00;
-  --pastel-mineral: #eef1f6;
+  --pastel-mineral: #e5e2eb;
   --pastel-mineral-ink: #3a4357;
 
   /* Foco acessivel */
@@ -127,10 +129,10 @@
   --z-aviso: 50;
 
   /* Sombras macias apenas para elementos flutuantes */
-  --sombra-sm: 0 1px 2px rgba(13, 20, 36, 0.04);
-  --sombra-card: 0 1px 2px rgba(13, 20, 36, 0.03), 0 8px 24px -14px rgba(13, 20, 36, 0.10);
-  --sombra-elevada: 0 18px 40px -16px rgba(13, 20, 36, 0.20);
-  --sombra-flutuante: 0 28px 60px -18px rgba(13, 20, 36, 0.30);
+  --sombra-sm: 0 1px 2px rgba(38, 30, 72, 0.05);
+  --sombra-card: 0 1px 2px rgba(38, 30, 72, 0.04), 0 10px 26px -16px rgba(38, 30, 72, 0.16);
+  --sombra-elevada: 0 18px 40px -18px rgba(38, 30, 72, 0.24);
+  --sombra-flutuante: 0 28px 60px -20px rgba(38, 30, 72, 0.32);
 
   /* ========================================================================
      Tokens da Landing Page Clinical (Paleta Padrao: Azul Clinico)

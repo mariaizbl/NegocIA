@@ -2,7 +2,7 @@ import { readVerComo } from "./ver-como";
 import type { AdminSection } from "./router";
 
 /** Acessos por equipe (lotacoes no espirito do PEC). O espaco escolhido so muda o menu. */
-export type Access = "recepcao" | "enfermagem" | "profissional" | "gestao";
+export type Access = "recepcao" | "enfermagem" | "profissional" | "financeiro" | "gestao" | "suporte";
 
 export interface SpaceDef {
   id: Access;
@@ -19,7 +19,7 @@ export const SPACES: Record<Access, SpaceDef> = {
     label: "Recepção",
     hint: "Fila, agenda, conversas, contratos e Pix",
     color: "menta",
-    sections: ["atendimentos", "agenda", "conversas", "pacientes", "contratos", "crm", "perfil"],
+    sections: ["atendimentos", "agenda", "conversas", "pacientes", "perfil"],
     home: "atendimentos",
   },
   enfermagem: {
@@ -57,16 +57,33 @@ export const SPACES: Record<Access, SpaceDef> = {
       "contratos",
       "relatorios",
       "site",
-      "agencia",
       "configuracoes",
-      "ia",
       "perfil",
     ],
     home: "dashboard",
   },
+  financeiro: {
+    id: "financeiro",
+    label: "Financeiro",
+    hint: "Pix, caixa, orçamentos e relatórios",
+    color: "sol",
+    sections: ["dashboard", "financeiro", "contratos", "relatorios", "radar", "pacientes", "perfil"],
+    home: "financeiro",
+  },
+  suporte: {
+    id: "suporte",
+    label: "Suporte NegocIA",
+    hint: "API, tokens e integrações",
+    color: "coral",
+    sections: [
+      "dashboard", "atendimentos", "agenda", "crm", "pacientes", "conversas", "radar", "sus",
+      "financeiro", "servicos", "contratos", "relatorios", "site", "agencia", "configuracoes", "ia", "perfil",
+    ],
+    home: "configuracoes",
+  },
 };
 
-const ORDER: Access[] = ["gestao", "profissional", "enfermagem", "recepcao"];
+const ORDER: Access[] = ["gestao", "suporte", "financeiro", "profissional", "enfermagem", "recepcao"];
 
 export function accessesOf(
   clinics: { id: string; role?: string; accesses?: string[] }[] | undefined,
