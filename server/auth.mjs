@@ -227,7 +227,7 @@ export function resolveClinicForUser(db, req) {
 
 /*
  * Acessos por equipe (no espirito das lotacoes do PEC/e-SUS APS). Uma pessoa pode ter varios.
- * - recepcao: agenda, fila, conversas, cadastro, tarefas, baixa do pagamento do dia. Nunca prontuario.
+ * - recepcao: agenda, fila, conversas, cadastro, tarefas, baixa do pagamento do dia e chamar na TV para a recepcao ou o consultorio. Nunca prontuario.
  * - enfermagem: fila, escuta inicial, prontuario.
  * - profissional: fila, atendimento, prontuario, exames.
  * - financeiro: Pix, caixa, orcamentos, contratos e relatorios. Nunca prontuario nem token.

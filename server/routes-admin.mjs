@@ -2031,9 +2031,28 @@ export function createAdminRouter(db) {
     const prof = db
       .prepare("SELECT name, room_name FROM professionals WHERE id = ?")
       .get(current.professional_id);
-    const roomName = String(req.body?.roomName || prof?.room_name || current.called_room || "Consultorio 01")
-      .trim()
-      .slice(0, 80);
+    const salaProfissional = String(prof?.room_name || "Consultorio 01").trim().slice(0, 80);
+    const destino = String(req.body?.destination || req.body?.destino || "").trim().toLowerCase();
+    const salaPedida = String(req.body?.roomName || "").trim().slice(0, 80);
+    const somenteRecepcao =
+      req.clinicAccesses?.has("recepcao") &&
+      !req.clinicAccesses?.has("gestao") &&
+      !req.clinicAccesses?.has("suporte") &&
+      !req.clinicAccesses?.has("profissional") &&
+      !req.clinicAccesses?.has("enfermagem");
+    let roomName;
+    if (destino === "recepcao" || salaPedida.toLowerCase() === "recepção" || salaPedida.toLowerCase() === "recepcao") {
+      roomName = "Recepção";
+    } else if (destino === "consultorio" || destino === "consultório") {
+      roomName = salaProfissional;
+    } else if (salaPedida) {
+      if (somenteRecepcao && salaPedida.toLowerCase() !== salaProfissional.toLowerCase()) {
+        return res.status(400).json({ error: "Destino inválido: escolha Recepção ou Consultório.", code: "INVALID_DESTINATION" });
+      }
+      roomName = salaPedida;
+    } else {
+      roomName = salaProfissional;
+    }
     const nowIso = new Date().toISOString();
 
     db.prepare(`

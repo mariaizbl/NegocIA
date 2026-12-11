@@ -519,6 +519,7 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       | "confirmed"
       | "cancelled"
       | "confirm_pix",
+    destination?: "recepcao" | "consultorio",
   ) => {
     setBusyId(appt.id);
     try {
@@ -527,8 +528,8 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
         await api.admin.checkinAppointment(appt.id);
         msg = `${appt.patient?.name || "Paciente"} marcado na sala de espera.`;
       } else if (action === "call_tv") {
-        const room = appt.professional?.roomName || "Consultório 01";
-        await api.admin.callTvAppointment(appt.id, room);
+        const room = destination === "recepcao" ? "Recepção" : appt.professional?.roomName || "Consultório 01";
+        await api.admin.callTvAppointment(appt.id, room, destination);
         msg = `${appt.patient?.name || "Paciente"} chamado na TV (${room}).`;
       } else if (action === "confirm_pix") {
         await api.admin.confirmDeposit(appt.id);
@@ -1096,10 +1097,19 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                           type="button"
                           className="ag-step-btn is-primary-step"
                           disabled={isBusy}
-                          onClick={() => void runTransition(appt, "call_tv")}
+                          onClick={() => void runTransition(appt, "call_tv", "recepcao")}
                         >
                           <Volume2 size={14} strokeWidth={2} />
-                          <span>Chamar na TV</span>
+                          <span>Chamar p/ recepção</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ag-step-btn"
+                          disabled={isBusy}
+                          onClick={() => void runTransition(appt, "call_tv", "consultorio")}
+                        >
+                          <Volume2 size={14} strokeWidth={2} />
+                          <span>Chamar p/ consultório</span>
                         </button>
                         <button
                           type="button"
@@ -1128,11 +1138,21 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                           type="button"
                           className="ag-step-btn"
                           disabled={isBusy}
-                          onClick={() => void runTransition(appt, "call_tv")}
-                          title="Chamar novamente na TV"
+                          onClick={() => void runTransition(appt, "call_tv", "recepcao")}
+                          title="Chamar novamente na TV para a recepção"
                         >
                           <Volume2 size={14} strokeWidth={2} />
-                          <span>Rechamar</span>
+                          <span>Rechamar p/ recepção</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ag-step-btn"
+                          disabled={isBusy}
+                          onClick={() => void runTransition(appt, "call_tv", "consultorio")}
+                          title="Chamar novamente na TV para o consultório"
+                        >
+                          <Volume2 size={14} strokeWidth={2} />
+                          <span>Rechamar p/ consultório</span>
                         </button>
                       </>
                     )}
@@ -2376,17 +2396,30 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                             {(appt.status === "waiting" ||
                               appt.status === "confirmed" ||
                               appt.status === "called") && (
-                              <button
-                                type="button"
-                                className="btn-secondary ag-btn-h44"
-                                disabled={isBusy}
-                                onClick={() => void runTransition(appt, "call_tv")}
-                              >
-                                <Volume2 size={16} />
-                                <span>
-                                  {appt.status === "called" ? "Rechamar na TV" : "Chamar na TV"}
-                                </span>
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn-primary ag-btn-h44"
+                                  disabled={isBusy}
+                                  onClick={() => void runTransition(appt, "call_tv", "recepcao")}
+                                >
+                                  <Volume2 size={16} />
+                                  <span>
+                                    {appt.status === "called" ? "Rechamar na TV · Recepção" : "Chamar na TV · Recepção"}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-secondary ag-btn-h44"
+                                  disabled={isBusy}
+                                  onClick={() => void runTransition(appt, "call_tv", "consultorio")}
+                                >
+                                  <Volume2 size={16} />
+                                  <span>
+                                    {appt.status === "called" ? "Rechamar na TV · Consultório" : "Chamar na TV · Consultório"}
+                                  </span>
+                                </button>
+                              </>
                             )}
 
                             {(appt.status === "waiting" ||

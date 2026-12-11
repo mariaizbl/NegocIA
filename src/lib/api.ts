@@ -1864,8 +1864,11 @@ export const api = {
     iaMedico: () => request<{ podeUsar: boolean; configurada: boolean; dadosDaConsulta: boolean; modelo: string }>("/api/admin/fila/ia-medico"),
     perguntarIa: (id: string, body: { messages: Array<{ role: "user" | "assistant"; content: string }>; incluirConsulta: boolean; soap?: Record<string, string> }) =>
       request<{ text: string; enviouDados: boolean }>(`/api/admin/fila/${encodeURIComponent(id)}/ia`, { method: "POST", body }),
-    chamar: async (id: string) => {
-      const r = await request<{ item: FilaItem }>(`/api/admin/fila/${encodeURIComponent(id)}/chamar`, { method: "POST", body: {} });
+    chamar: async (id: string, destination?: "recepcao" | "consultorio") => {
+      const r = await request<{ item: FilaItem }>(`/api/admin/fila/${encodeURIComponent(id)}/chamar`, {
+        method: "POST",
+        body: destination ? { destination } : {},
+      });
       // Avisa na hora a TV aberta neste computador (as outras pegam em até 3 s).
       try {
         const c = new BroadcastChannel("negocia-tv");
@@ -1967,10 +1970,10 @@ export const api = {
         `/api/admin/appointments/${encodeURIComponent(id)}/checkin`,
         { method: "POST" },
       ),
-    callTvAppointment: async (id: string, roomName?: string) => {
+    callTvAppointment: async (id: string, roomName?: string, destination?: "recepcao" | "consultorio") => {
       const r = await request<AppointmentMutationResponse>(
         `/api/admin/appointments/${encodeURIComponent(id)}/call-tv`,
-        { method: "POST", body: roomName ? { roomName } : {} },
+        { method: "POST", body: { ...(roomName ? { roomName } : {}), ...(destination ? { destination } : {}) } },
       );
       try {
         const c = new BroadcastChannel("negocia-tv");

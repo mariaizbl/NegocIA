@@ -17,7 +17,7 @@ export const SPACES: Record<Access, SpaceDef> = {
   recepcao: {
     id: "recepcao",
     label: "Recepção",
-    hint: "Fila, agenda, conversas, contratos e Pix",
+    hint: "Fila, agenda, conversas, Pix e chamar na TV",
     color: "menta",
     sections: ["atendimentos", "agenda", "conversas", "pacientes", "perfil"],
     home: "atendimentos",

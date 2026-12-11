@@ -2712,6 +2712,20 @@ try {
     // Médico chama na TV; recepção não vê financeiro nem config.
     const apt = db.prepare("SELECT id FROM appointments WHERE clinic_id = ? AND kind != 'block' LIMIT 1").get(clinicA.id);
     if (apt) assert.equal((await httpJson(`/api/admin/appointments/${apt.id}/call-tv`, { method: "POST", headers: med, body: "{}" })).status, 200);
+    // Recepção chama na TV para a recepção e para o consultório; destino livre é recusado.
+    const filaApt = db.prepare("SELECT id FROM appointments WHERE clinic_id = ? AND kind != 'block' AND status IN ('waiting','called','confirmed','scheduled') LIMIT 1").get(clinicA.id);
+    if (filaApt) {
+      const paraRecepcao = await httpJson(`/api/admin/fila/${filaApt.id}/chamar`, { method: "POST", headers: rec, body: JSON.stringify({ destination: "recepcao" }) });
+      assert.equal(paraRecepcao.status, 200, paraRecepcao.text);
+      assert.equal(paraRecepcao.json.item.calledRoom, "Recepção");
+      const paraConsultorio = await httpJson(`/api/admin/fila/${filaApt.id}/chamar`, { method: "POST", headers: rec, body: JSON.stringify({ destination: "consultorio" }) });
+      assert.equal(paraConsultorio.status, 200, paraConsultorio.text);
+      assert.notEqual(paraConsultorio.json.item.calledRoom, "Recepção");
+      assert.equal((await httpJson(`/api/admin/fila/${filaApt.id}/chamar`, { method: "POST", headers: rec, body: JSON.stringify({ destination: "sala-secreta" }) })).status, 400);
+      assert.equal((await httpJson(`/api/admin/appointments/${filaApt.id}/call-tv`, { method: "POST", headers: rec, body: JSON.stringify({ destination: "recepcao" }) })).status, 200);
+      assert.equal((await httpJson(`/api/admin/appointments/${filaApt.id}/call-tv`, { method: "POST", headers: rec, body: JSON.stringify({ roomName: "Sala secreta" }) })).status, 400);
+    }
+    assert.equal((await httpJson(`/api/admin/fila/${apt?.id || "sem-agendamento"}/chamar`, { method: "POST", headers: fin, body: "{}" })).status, 403, "financeiro não chama na TV");
     assert.equal((await httpJson("/api/admin/finance/summary", { headers: rec })).status, 403);
     assert.equal((await httpJson("/api/admin/whatsapp/conversations", { headers: rec })).status, 200);
     // Isolamento: financeiro da clínica A não entra na B.

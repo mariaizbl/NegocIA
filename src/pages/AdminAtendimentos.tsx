@@ -20,6 +20,7 @@ import {
   Tv,
   UserMinus,
   UserPlus,
+  Volume2,
   Wallet,
   X,
 } from "lucide-react";
@@ -103,7 +104,7 @@ export const AdminAtendimentos: React.FC<{
   const canAct = {
     chegou: accesses.includes("recepcao") || isGestao,
     escuta: accesses.includes("enfermagem") || accesses.includes("profissional") || isGestao,
-    chamar: accesses.includes("enfermagem") || accesses.includes("profissional") || isGestao,
+    chamar: accesses.includes("recepcao") || accesses.includes("enfermagem") || accesses.includes("profissional") || isGestao,
     atender: accesses.includes("profissional") || isGestao,
   };
 
@@ -483,8 +484,18 @@ export const AdminAtendimentos: React.FC<{
                           <HeartPulse size={14} /> Escuta{i.escutaFeita ? " ✓" : ""}
                         </button>
                       )}
+                      {desk && canAct.chamar && (i.status === "waiting" || i.status === "called") && (
+                        <>
+                          <button type="button" className="btn btn-primary btn-sm" disabled={busy === i.id} onClick={() => void act(i.id, () => api.fila.chamar(i.id, "recepcao"), `Chamado na TV para a recepção: ${i.patient?.name || ""}`)}>
+                            <BellRing size={14} /> {i.status === "called" ? "Rechamar p/ recepção" : "Chamar p/ recepção"}
+                          </button>
+                          <button type="button" className="btn btn-secondary btn-sm" disabled={busy === i.id} onClick={() => void act(i.id, () => api.fila.chamar(i.id, "consultorio"), `Chamado na TV para o consultório: ${i.patient?.name || ""}`)}>
+                            <Volume2 size={14} /> {i.status === "called" ? "Rechamar p/ consultório" : "Chamar p/ consultório"}
+                          </button>
+                        </>
+                      )}
                       {(doctor || nurse) && canAct.chamar && (i.status === "waiting" || i.status === "called") && (
-                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy === i.id} onClick={() => void act(i.id, () => api.fila.chamar(i.id), `Chamado na TV: ${i.patient?.name || ""}`)}>
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy === i.id} onClick={() => void act(i.id, () => api.fila.chamar(i.id, "consultorio"), `Chamado na TV: ${i.patient?.name || ""}`)}>
                           <BellRing size={14} /> {i.status === "called" ? "Rechamar" : "Chamar"}
                         </button>
                       )}

@@ -491,16 +491,31 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
   });
 
   router.post("/fila/:id/chamar", (req, res) => {
-    if (!hasAccess(req, "enfermagem", "profissional")) return deny(res);
+    // A recepção chama para a recepção ou para o consultório; o consultório
+    // chama para a sua sala. O destino é validado: não aceita sala livre.
+    if (!hasAccess(req, "recepcao", "enfermagem", "profissional")) return deny(res);
     const a = getAppt(req);
     if (!a) return res.status(404).json({ error: "Atendimento não encontrado.", code: "NOT_FOUND" });
     if (!["waiting", "called", "confirmed", "scheduled"].includes(a.status)) {
       return res.status(409).json({ error: "Este paciente não está aguardando.", code: "INVALID_STATE" });
     }
     const prof = db.prepare("SELECT room_name FROM professionals WHERE id = ?").get(a.professional_id);
-    const room = cleanText(req.body?.room || prof?.room_name || "Consultório", 80);
+    const salaProfissional = cleanText(prof?.room_name || "Consultório", 80);
+    const destino = String(req.body?.destination || req.body?.destino || "").trim().toLowerCase();
+    const salaPedida = cleanText(req.body?.room || "", 80);
+    let room;
+    if (destino === "recepcao" || salaPedida.toLowerCase() === "recepção" || salaPedida.toLowerCase() === "recepcao") {
+      room = "Recepção";
+    } else if (destino === "consultorio" || destino === "consultório" || destino === "") {
+      room = salaProfissional;
+    } else if (salaPedida && salaPedida.toLowerCase() === salaProfissional.toLowerCase()) {
+      room = salaProfissional;
+    } else {
+      return res.status(400).json({ error: "Destino inválido: escolha Recepção ou Consultório.", code: "INVALID_DESTINATION" });
+    }
     const ts = nowIso();
     db.prepare("UPDATE appointments SET status = 'called', called_at = ?, called_room = ?, checked_in_at = COALESCE(checked_in_at, ?), updated_at = ? WHERE id = ?").run(ts, room, ts, ts, a.id);
+    audit(db, req, "fila.chamar_tv", { meta: { appointmentId: a.id, room } });
     return res.json({ item: formatFila(filaRow(a.id), req) });
   });
 
