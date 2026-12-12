@@ -2460,7 +2460,7 @@ html.sem-transicao *::after {
 
 .ag-waiting-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(268px, 100%), 1fr));
   gap: var(--sp-3);
 }
 
@@ -2468,6 +2468,8 @@ html.sem-transicao *::after {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--raio-sm);
   background-color: var(--rebaixo);
@@ -2499,6 +2501,7 @@ html.sem-transicao *::after {
   background: transparent;
   padding: 0;
   min-height: 32px;
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2615,10 +2618,14 @@ html.sem-transicao *::after {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ag-step-btn {
   min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 12px;
   border-radius: var(--raio-xs);
   border: 1px solid var(--linha-forte);
@@ -2656,6 +2663,17 @@ html.sem-transicao *::after {
 .ag-step-btn.is-danger-step {
   border-color: var(--erro);
   color: var(--erro);
+}
+
+.ag-step-btn > svg {
+  flex: none;
+}
+
+.ag-step-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- Barra de controle da grade ---------- */
@@ -2856,6 +2874,8 @@ html.sem-transicao *::after {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .ag-prof-head:last-of-type {
@@ -2873,6 +2893,23 @@ html.sem-transicao *::after {
   font-size: var(--fs-sm);
   font-weight: 800;
   color: var(--tinta-1);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ag-prof-count,
+.ag-prof-shield {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ag-prof-meta > span:first-child {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ag-prof-count {
@@ -2917,6 +2954,8 @@ html.sem-transicao *::after {
   position: relative;
   border-right: 1px solid var(--linha);
   background-color: var(--superficie);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .ag-prof-col:last-child {
@@ -2961,7 +3000,8 @@ html.sem-transicao *::after {
   right: 0;
   height: 2px;
   background-color: var(--erro);
-  z-index: 4;
+  /* Atrás dos blocos (z-index 2): aparece nos vãos, sem atravessar o texto. */
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -3043,6 +3083,8 @@ html.sem-transicao *::after {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ag-event-time {
@@ -3066,6 +3108,7 @@ html.sem-transicao *::after {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: none;
 }
 
 .ag-mini-badge {
@@ -3102,6 +3145,8 @@ html.sem-transicao *::after {
   font-size: var(--fs-sm);
   font-weight: 800;
   color: var(--tinta-1);
+  min-width: 0;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3114,9 +3159,12 @@ html.sem-transicao *::after {
   gap: 6px;
   font-size: 12px;
   color: var(--tinta-2);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ag-event-meta > span:first-child {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

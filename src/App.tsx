@@ -99,6 +99,35 @@ function applyThemeToDom(theme: "light" | "dark"): void {
   });
 }
 
+type DemoRole = "recepcao" | "enfermagem" | "medico" | "financeiro";
+
+/** Atalho demo na URL: /admin?demo (gestão) ou /admin?demo=medico etc. */
+function demoRoleFromUrl(): { present: boolean; as?: DemoRole } {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has("demo")) return { present: false };
+    const as = q.get("demo");
+    return {
+      present: true,
+      as: as === "recepcao" || as === "enfermagem" || as === "medico" || as === "financeiro" ? as : undefined,
+    };
+  } catch {
+    return { present: false };
+  }
+}
+
+/** Tira o ?demo da URL depois de trocar, para atualizar a página não relogar. */
+function stripDemoParam(): void {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("demo")) return;
+    url.searchParams.delete("demo");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // ignore
+  }
+}
+
 const ModuleFallback: React.FC = () => (
   <div className="panel" style={{ padding: 28 }}>
     <p className="panel-title">Carregando módulo...</p>
@@ -198,6 +227,24 @@ export const App: React.FC = () => {
       .me()
       .then(async (me) => {
         if (cancelled) return;
+        // Atalho ?demo=medico (etc.): troca para aquela conta demo mesmo já
+        // estando logado em outra. Só quando o servidor diz que a demo está
+        // disponível (fora de produção); em produção o demo-login dá 403.
+        const demo = demoRoleFromUrl();
+        if (demo.present && me.demoAvailable) {
+          try {
+            const payload = await api.auth.demoLogin(demo.as);
+            if (cancelled) return;
+            stripDemoParam();
+            setAuth(payload);
+            const nextClinic = payload.activeClinicId || payload.clinics?.[0]?.id || null;
+            await loadAdminState(nextClinic);
+            return;
+          } catch {
+            // Sem demo de verdade: segue o fluxo normal de login.
+            stripDemoParam();
+          }
+        }
         setAuth(me);
         if (me.authenticated) {
           const initialClinic =
@@ -227,10 +274,13 @@ export const App: React.FC = () => {
 
   const handleAuthenticated = useCallback(
     async (payload: AuthMeResponse) => {
+      // Entrou pelo atalho ?demo: limpa a URL e não trava no primeiro acesso.
+      const viaDemo = demoRoleFromUrl().present;
+      if (viaDemo) stripDemoParam();
       setAuth(payload);
       const nextClinic = payload.activeClinicId || payload.clinics?.[0]?.id || null;
       await loadAdminState(nextClinic);
-      void verPrimeiroAcesso();
+      if (!viaDemo) void verPrimeiroAcesso();
     },
     [loadAdminState, verPrimeiroAcesso],
   );

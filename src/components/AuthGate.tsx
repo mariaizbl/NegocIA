@@ -128,8 +128,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   }
 
   // Sem botão de demo na tela. Para entrar na demo local (só fora de produção): /admin?demo ou ?demo=medico.
+  // Com a demo disponível, o atalho entra direto, sem travar no primeiro acesso.
   useEffect(() => {
-    if (!demoAvailable || needsSetup) return;
+    if (!demoAvailable) return;
     const q = new URLSearchParams(window.location.search);
     if (!q.has("demo")) return;
     const as = q.get("demo");

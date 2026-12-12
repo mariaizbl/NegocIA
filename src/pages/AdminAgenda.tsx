@@ -1329,7 +1329,10 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                 <div
                   className="ag-day-grid"
                   style={{
-                    gridTemplateColumns: `68px ${visibleProfessionals.map((p) => `minmax(${Math.max(260, maxLanesFor(p.id) * 190)}px, 1fr)`).join(" ")}`,
+                    gridTemplateColumns: `68px ${visibleProfessionals.map((p) => `minmax(${Math.max(248, maxLanesFor(p.id) * 162)}px, 1fr)`).join(" ")}`,
+                    // Largura mínima = soma das colunas: se não couber, rola na
+                    // horizontal em vez de espremer/cortar a última coluna.
+                    minWidth: `${68 + visibleProfessionals.reduce((sum, p) => sum + Math.max(248, maxLanesFor(p.id) * 162), 0)}px`,
                   }}
                 >
                   <div className="ag-corner-cell mono">Hora</div>
