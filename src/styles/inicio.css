@@ -676,7 +676,7 @@ button.inicio-card:focus-visible,
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: right center;
+  object-position: right top;
   z-index: -1;
   animation: inicio-fundo-desliza 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
 }
@@ -1097,4 +1097,21 @@ button.inicio-card:focus-visible,
   .inicio-hero-fundo, .inicio-hero-orbe, .inicio-bichinhos-blob,
   .inicio-bichinho, .inicio-bichinho-olhos, .inicio-bichinho-orelha,
   .inicio-bichinho-asa, .inicio-bichinho-topete { animation: none; }
+}
+
+/* Fundo por funcao: cena SVG entra deslizando igual as meninas */
+.inicio-hero-cena {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 112%;
+  width: min(62%, 640px);
+  animation: inicio-meninas-entra 1.5s cubic-bezier(0.16, 0.84, 0.24, 1) 0.1s both;
+}
+[data-theme="dark"] .inicio-hero-cena { opacity: 0.92; }
+@media (max-width: 700px) {
+  .inicio-hero-cena { width: 88%; opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inicio-hero-cena { animation: none; }
 }

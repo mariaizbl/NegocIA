@@ -192,6 +192,21 @@ function tipoClima(codigo: number): keyof typeof CLIMA_TEXTO {
   return "chuva";
 }
 
+
+/** Faixa da tela inicial conforme a funcao de quem entrou e a
+ *  especialidade da clinica. Imagens da Maria em public/fundos/. */
+function fundoDaFaixa(space: Access, specialty: string): string {
+  const esp = (specialty || "").toLowerCase();
+  if (space === "recepcao") return "/fundos/recepcao.jpg";
+  if (space === "enfermagem") return "/fundos/enfermagem.jpg";
+  if (space === "financeiro" || space === "gestao" || space === "suporte") return "/fundos/financeiro.jpg";
+  // profissional: especialidade manda quando indica uma das faixas
+  if (/odonto|dent/.test(esp)) return "/fundos/odonto.jpg";
+  if (/fisio|reabilita|pilates|ortoped/.test(esp)) return "/fundos/fisio.jpg";
+  if (/estetic|beleza|dermato|spa/.test(esp)) return "/fundos/estetica.jpg";
+  return "/fundos/medico.jpg";
+}
+
 /** Clima do dia sem chave (Open-Meteo): geolocalizacao se permitir, senao Presidente Prudente. */
 function useClima(): Clima | null {
   const [clima, setClima] = useState<Clima | null>(null);
@@ -459,7 +474,12 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
           )}
         </div>
         <span className="inicio-hero-camada" aria-hidden="true">
-          <img className="inicio-hero-fundo" src="/fundo-recepcao.jpg" alt="" />
+          <img
+            key={fundoDaFaixa(space, ctx.clinic.specialty || "")}
+            className="inicio-hero-fundo"
+            src={fundoDaFaixa(space, ctx.clinic.specialty || "")}
+            alt=""
+          />
           <span className="inicio-hero-veu" />
         </span>
         <span className="inicio-hero-orbe is-um" aria-hidden="true" />
