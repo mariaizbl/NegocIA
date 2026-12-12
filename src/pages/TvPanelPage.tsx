@@ -78,17 +78,72 @@ function playHospitalChime(): void {
   }
 }
 
-function speakAnnouncement(call: TvCallItem): void {
+// Vozes em português conhecidas (Windows, Edge e Chrome), na ordem de preferência.
+const VOZES_PT_PREFERIDAS = ["maria", "francisca", "antonio", "antônio", "google português", "google portugues"];
+
+// Escolhe a melhor voz em português: pt-BR exata primeiro, depois qualquer pt,
+// preferindo as vozes brasileiras conhecidas. Sem voz pt, devolve undefined e
+// o navegador usa a padrão (mas o lang pt-BR continua valendo).
+function escolherVozPortugues(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const pontuar = (v: SpeechSynthesisVoice): number => {
+    const lang = v.lang.toLowerCase().replace("_", "-");
+    if (!lang.startsWith("pt")) return -1;
+    let pontos = lang === "pt-br" ? 100 : 50;
+    const nome = v.name.toLowerCase();
+    const idx = VOZES_PT_PREFERIDAS.findIndex((p) => nome.includes(p));
+    if (idx >= 0) pontos += (VOZES_PT_PREFERIDAS.length - idx) * 2;
+    if (v.localService) pontos += 1;
+    return pontos;
+  };
+  return voices
+    .map((v) => ({ v, pontos: pontuar(v) }))
+    .filter((x) => x.pontos >= 0)
+    .sort((a, b) => b.pontos - a.pontos)[0]?.v;
+}
+
+// getVoices() costuma vir vazio na primeira chamada: as vozes carregam de
+// forma assíncrona e o navegador avisa pelo evento voiceschanged. Espera as
+// vozes chegarem (no máximo ~1s) para não cair na voz padrão em inglês.
+function carregarVozes(): Promise<SpeechSynthesisVoice[]> {
+  return new Promise((resolve) => {
+    const synth = window.speechSynthesis;
+    const atuais = synth.getVoices();
+    if (atuais.length > 0) {
+      resolve(atuais);
+      return;
+    }
+    let pronto = false;
+    const terminar = () => {
+      if (pronto) return;
+      pronto = true;
+      synth.removeEventListener("voiceschanged", aoMudar);
+      window.clearTimeout(timer);
+      resolve(synth.getVoices());
+    };
+    const aoMudar = () => {
+      if (synth.getVoices().length > 0) terminar();
+    };
+    const timer = window.setTimeout(terminar, 1000);
+    synth.addEventListener("voiceschanged", aoMudar);
+  });
+}
+
+// Se outra chamada chegar enquanto esperamos as vozes, só a última fala.
+let chamadaAtual = 0;
+
+async function speakAnnouncement(call: TvCallItem): Promise<void> {
   try {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const minhaChamada = ++chamadaAtual;
     window.speechSynthesis.cancel();
     const text = `Senha ${call.ticket.replace("-", " ")}. ${call.firstName || call.displayName}, favor comparecer ao ${call.room || "consultório"}.`;
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "pt-BR";
     utter.rate = 0.94;
     utter.pitch = 1.0;
-    const voices = window.speechSynthesis.getVoices();
-    const ptVoice = voices.find((v) => v.lang.toLowerCase().startsWith("pt"));
+    const voices = await carregarVozes();
+    if (minhaChamada !== chamadaAtual) return;
+    const ptVoice = escolherVozPortugues(voices);
     if (ptVoice) utter.voice = ptVoice;
     window.speechSynthesis.speak(utter);
   } catch {
@@ -252,6 +307,20 @@ export const TvPanelPage: React.FC<{ slug: string | null }> = ({ slug }) => {
       /* sem armazenamento */
     }
   }, [soundOn]);
+
+  // Aquece o carregamento das vozes assim que o painel abre, para a primeira
+  // chamada já sair em português em vez de esperar o voiceschanged.
+  useEffect(() => {
+    try {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.getVoices();
+      const aquecer = () => window.speechSynthesis.getVoices();
+      window.speechSynthesis.addEventListener("voiceschanged", aquecer);
+      return () => window.speechSynthesis.removeEventListener("voiceschanged", aquecer);
+    } catch {
+      /* sem voz */
+    }
+  }, []);
 
   useEffect(() => {
     if (somLiberado) return;
