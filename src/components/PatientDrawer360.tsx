@@ -51,6 +51,8 @@ interface PatientDetailPayload {
     email?: string;
     cpf?: string;
     birthDate?: string;
+    preferentialCondition?: string;
+    preferentialReason?: string;
     stage: string;
     estimatedValueCents: number;
     source?: string;
@@ -171,6 +173,7 @@ export const PatientDrawer360: React.FC<{
     email: "",
     cpf: "",
     birthDate: "",
+    preferentialCondition: "",
     bloodType: "",
     allergies: "",
     medications: "",
@@ -252,6 +255,7 @@ export const PatientDrawer360: React.FC<{
         email: p.email || "",
         cpf: p.cpf || "",
         birthDate: p.birthDate || "",
+        preferentialCondition: p.preferentialCondition || "",
         bloodType: p.bloodType || "",
         allergies: p.allergies || "",
         medications: p.medications || "",
@@ -415,6 +419,7 @@ export const PatientDrawer360: React.FC<{
         email: form.email,
         cpf: form.cpf,
         birthDate: form.birthDate,
+        preferentialCondition: form.preferentialCondition,
       };
       if (canMoney) cadastro.estimatedValueCents = valCents;
       if (clinical) {
@@ -817,6 +822,23 @@ export const PatientDrawer360: React.FC<{
                           value={form.birthDate}
                           onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
                         />
+                      </div>
+                      <div>
+                        <label className="field-label">Condição preferencial</label>
+                        <select
+                          className="input"
+                          value={form.preferentialCondition}
+                          onChange={(e) => setForm({ ...form, preferentialCondition: e.target.value })}
+                        >
+                          <option value="">Nenhuma (normal)</option>
+                          <option value="tea">TEA / autismo</option>
+                          <option value="deficiencia">Deficiência</option>
+                          <option value="gestante">Gestante</option>
+                          <option value="lactante">Lactante</option>
+                          <option value="crianca_colo">Com criança de colo</option>
+                          <option value="mobilidade_reduzida">Mobilidade reduzida</option>
+                        </select>
+                        <small className="field-hint">Idade 60+ já é preferencial automático pela data de nascimento. Sem critério, o paciente é normal.</small>
                       </div>
                       {canMoney && (
                       <div>

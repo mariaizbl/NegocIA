@@ -230,7 +230,8 @@ export interface FilaItem {
     phone: string;
     age?: number | null;
     preferential?: boolean;
-    preferentialManual?: boolean;
+    preferentialCondition?: string;
+    preferentialReason?: string;
   } | null;
   professional: { id: string; name: string; room: string };
   service: string;
@@ -772,7 +773,8 @@ export interface OverviewAppointmentItem {
     birthDate?: string;
     age?: number | null;
     preferential?: boolean;
-    preferentialManual?: boolean;
+    preferentialCondition?: string;
+    preferentialReason?: string;
   } | null;
   professional: {
     id: string;
@@ -1542,7 +1544,8 @@ export interface AppointmentItem {
     birthDate?: string;
     age?: number | null;
     preferential?: boolean;
-    preferentialManual?: boolean;
+    preferentialCondition?: string;
+    preferentialReason?: string;
   } | null;
   professional: {
     id: string;
@@ -1985,10 +1988,10 @@ export const api = {
         `/api/admin/appointments/${encodeURIComponent(id)}/checkin`,
         { method: "POST" },
       ),
-    setPreferential: (id: string, preferential: boolean) =>
-      request<{ ok: boolean; patientId: string; preferentialManual: boolean }>(
+    setPreferentialCondition: (id: string, preferentialCondition: string) =>
+      request<{ ok: boolean; patientId: string; preferential: boolean; preferentialCondition: string; preferentialReason: string }>(
         `/api/admin/appointments/${encodeURIComponent(id)}/preferential`,
-        { method: "POST", body: { preferential } },
+        { method: "POST", body: { preferentialCondition } },
       ),
     callTvAppointment: async (id: string, roomName?: string, destination?: "recepcao" | "consultorio") => {
       const r = await request<AppointmentMutationResponse>(

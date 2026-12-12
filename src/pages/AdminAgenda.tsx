@@ -49,6 +49,7 @@ import {
   type ServiceItem,
 } from "../lib/api";
 import { navigate } from "../lib/router";
+import { PatientDrawer360 } from "../components/PatientDrawer360";
 
 interface AdminAgendaProps {
   ctx: AdminContextResponse;
@@ -263,6 +264,7 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
     };
   }, []);
   const [focusId, setFocusId] = useState<string | null>(focoInicial.id);
+  const [fichaPacienteId, setFichaPacienteId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("day");
   const [selectedDate, setSelectedDate] = useState<string>(focoInicial.data || todayStr);
   const [selectedProfId, setSelectedProfId] = useState<string>(initialProfessionalId || "all");
@@ -616,26 +618,6 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       onRefreshGlobal();
     } catch (err) {
       showToast("erro", err instanceof Error ? err.message : "Não foi possível atualizar o horário.");
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const togglePreferential = async (appt: AppointmentItem) => {
-    if (!appt.patient) return;
-    setBusyId(appt.id);
-    try {
-      await api.admin.setPreferential(appt.id, !appt.patient.preferentialManual);
-      showToast(
-        "ok",
-        !appt.patient.preferentialManual
-          ? `${appt.patient.name} marcado como preferencial.`
-          : `${appt.patient.name} não é mais preferencial manual.`,
-      );
-      await loadAgenda(true);
-      onRefreshGlobal();
-    } catch (err) {
-      showToast("erro", err instanceof ApiError ? err.message : "Não foi possível marcar preferencial.");
     } finally {
       setBusyId(null);
     }
@@ -1107,7 +1089,7 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                   {a.patient?.preferential && (
                     <span className="ag-flag is-preferencial">
                       <Accessibility size={12} strokeWidth={2} />
-                      Preferencial{(a.patient.age ?? 0) >= 60 ? " · 60+" : ""}
+                      Preferencial{a.patient.preferentialReason ? ` · ${a.patient.preferentialReason}` : ""}
                     </span>
                   )}
                 </li>
@@ -1176,7 +1158,7 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                     {appt.patient?.preferential && (
                       <span className="ag-flag is-preferencial">
                         <Accessibility size={13} strokeWidth={2} />
-                        Preferencial{(appt.patient.age ?? 0) >= 60 ? " · 60+" : ""}
+                        Preferencial{appt.patient.preferentialReason ? ` · ${appt.patient.preferentialReason}` : ""}
                       </span>
                     )}
                     {pixPaid && (
@@ -1313,17 +1295,13 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                     {appt.patient && (
                       <button
                         type="button"
-                        className={`ag-step-btn${appt.patient.preferentialManual ? " is-preferencial-on" : ""}`}
+                        className="ag-step-btn"
                         disabled={isBusy}
-                        onClick={() => void togglePreferential(appt)}
-                        title={
-                          appt.patient.preferentialManual
-                            ? "Desmarcar preferencial manual"
-                            : "Marcar paciente como preferencial"
-                        }
+                        onClick={() => setFichaPacienteId(appt.patient!.id)}
+                        title="Abrir a ficha para ajustar a condição preferencial (TEA, gestante, deficiência etc.)"
                       >
                         <Accessibility size={14} strokeWidth={2} />
-                        <span>Preferencial</span>
+                        <span>Condição preferencial</span>
                       </button>
                     )}
                     {pixPending && (
@@ -2834,6 +2812,14 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
             )}
           </aside>
         </div>
+      )}
+      {fichaPacienteId && (
+        <PatientDrawer360
+          patientId={fichaPacienteId}
+          context={ctx}
+          onClose={() => setFichaPacienteId(null)}
+          onChanged={() => { void loadAgenda(true); onRefreshGlobal(); }}
+        />
       )}
     </div>
   );

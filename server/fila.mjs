@@ -15,6 +15,7 @@ import { hashPassword, makeId, normalizePhoneDigits, safeJsonParse } from "./db.
 import { audit } from "./security.mjs";
 import { generatePixQr, makePixTxid } from "./pix.mjs";
 import { addDaysToDateStr, getSaoPauloTodayDateStr, toSaoPauloIso } from "./routes-public.mjs";
+import { preferentialInfo } from "./preferencial.mjs";
 
 export const RISKS = ["", "azul", "verde", "amarelo", "vermelho"];
 const RISK_ORDER = { vermelho: 0, amarelo: 1, verde: 2, azul: 3, "": 4 };
@@ -172,8 +173,7 @@ function formatFila(row, req) {
           name: row.patient_name || "",
           phone: row.patient_phone || "",
           age: idadePaciente(row.patient_birth_date),
-          preferential: Boolean(row.patient_preferential) || (idadePaciente(row.patient_birth_date) ?? 0) >= 60,
-          preferentialManual: Boolean(row.patient_preferential),
+          ...preferentialInfo(idadePaciente(row.patient_birth_date), row.patient_preferential_condition),
         }
       : null,
     professional: { id: row.professional_id, name: row.professional_name || "", room: row.professional_room || "" },
@@ -193,7 +193,7 @@ function formatFila(row, req) {
 }
 
 const FILA_SELECT = `
-  SELECT a.*, p.name AS patient_name, p.phone AS patient_phone, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+  SELECT a.*, p.name AS patient_name, p.phone AS patient_phone, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
          pr.name AS professional_name, pr.room_name AS professional_room, s.name AS service_name,
          (SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t
            WHERE t.appointment_id = a.id AND t.type = 'income' AND t.status = 'paid') AS paid_cents

@@ -108,6 +108,52 @@ function Mascote() {
 }
 
 
+/** Bichinhos pequenos brincando com coisas de medico, embaixo do numero. */
+function Bichinhos() {
+  return (
+    <svg className="inicio-bichinhos" viewBox="0 0 260 92" role="img" aria-label="Bichinhos brincando com estetoscópio e prancheta">
+      <ellipse cx="130" cy="84" rx="112" ry="6" fill="var(--info-suave)" opacity="0.7" />
+      {/* gatinho com estetoscopio */}
+      <g className="inicio-bichinho is-gato">
+        <path d="M38 34l-6-14 14 7M70 34l6-14-14 7" fill="#f4b183" stroke="#d98a4b" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="54" cy="48" r="24" fill="#f8c79b" stroke="#d98a4b" strokeWidth="2" />
+        <circle cx="46" cy="46" r="3" fill="var(--info)" />
+        <circle cx="62" cy="46" r="3" fill="var(--info)" />
+        <path d="M50 54c3 2 5 2 8 0" fill="none" stroke="#d98a4b" strokeWidth="2" strokeLinecap="round" />
+        <g className="inicio-bichinho-esteto">
+          <path d="M40 62c0 10 6 16 14 16s14-6 14-16" fill="none" stroke="var(--marca-ia)" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="68" cy="80" r="5" fill="var(--superficie)" stroke="var(--marca-ia)" strokeWidth="3" />
+        </g>
+      </g>
+      {/* coelhinho com cruz medica */}
+      <g className="inicio-bichinho is-coelho">
+        <ellipse cx="118" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(-10 118 18)" />
+        <ellipse cx="140" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(10 140 18)" />
+        <circle cx="129" cy="52" r="23" fill="#f3efff" stroke="var(--marca-ia)" strokeWidth="2" />
+        <circle cx="121" cy="50" r="3" fill="var(--info)" />
+        <circle cx="137" cy="50" r="3" fill="var(--info)" />
+        <path d="M125 58c3 2 5 2 8 0" fill="none" stroke="var(--marca-ia)" strokeWidth="2" strokeLinecap="round" />
+        <g className="inicio-bichinho-braco">
+          <path d="M148 58c8-2 13-7 15-14" fill="none" stroke="var(--marca-ia)" strokeWidth="5" strokeLinecap="round" />
+        </g>
+        <path d="M129 64v12M123 70h12" stroke="#e05b7a" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      {/* passarinho com prancheta */}
+      <g className="inicio-bichinho is-passaro">
+        <circle cx="204" cy="50" r="22" fill="#bfe3f2" stroke="#5aa7c7" strokeWidth="2" />
+        <path d="M196 30c2-7 8-10 14-9" fill="none" stroke="#5aa7c7" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="197" cy="48" r="3" fill="var(--info)" />
+        <circle cx="211" cy="48" r="3" fill="var(--info)" />
+        <path d="M200 55l8 3-8 3z" fill="#f2a541" />
+        <g className="inicio-bichinho-prancheta">
+          <rect x="218" y="56" width="24" height="30" rx="4" fill="var(--superficie)" stroke="#5aa7c7" strokeWidth="2" transform="rotate(8 230 71)" />
+          <path d="M224 66h12M224 73h12M224 80h8" stroke="#5aa7c7" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 interface Clima {
   temp: number;
   codigo: number;
@@ -273,6 +319,17 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
   const concluidos = ativos.filter((i) => i.status === "completed").length;
   const pixHoje = caixa ? caixa.porForma?.pix ?? caixa.porForma?.Pix ?? 0 : 0;
 
+  const aguardandoLista = ativos
+    .filter((i) => i.status === "waiting" || i.status === "called")
+    .sort((a, b) => {
+      const prefA = a.patient?.preferential ? 0 : 1;
+      const prefB = b.patient?.preferential ? 0 : 1;
+      if (prefA !== prefB) return prefA - prefB;
+      return String(a.startsAt || a.time).localeCompare(String(b.startsAt || b.time));
+    });
+  const proximoFila = aguardandoLista[0] || null;
+  const preferenciaisAguardando = aguardandoLista.filter((i) => i.patient?.preferential).length;
+
   // Pacientes na clínica agora: aguardando + chamados + em atendimento.
   const naClinicaAgora = podeFila
     ? aguardando + emAtendimento
@@ -388,19 +445,32 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
       )}
 
       <section className="inicio-destaque" aria-label="Pacientes na clínica agora">
-        <div className="inicio-destaque-numero">
-          <span className="inicio-card-icone">
-            <Users size={20} strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <div>
-            <strong>{naClinicaAgora === null ? "—" : naClinicaAgora}</strong>
-            <span>paciente{naClinicaAgora === 1 ? "" : "s"} na clínica agora</span>
-            <small>
-              {podeFila
-                ? `${aguardando} aguardando · ${emAtendimento} em atendimento`
-                : "Aguardando ou chamados na recepção"}
-            </small>
+        <div className="inicio-destaque-esquerda">
+          <div className="inicio-destaque-numero">
+            <span className="inicio-card-icone">
+              <Users size={20} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <div>
+              <strong>{naClinicaAgora === null ? "—" : naClinicaAgora}</strong>
+              <span>paciente{naClinicaAgora === 1 ? "" : "s"} na clínica agora</span>
+              <small>
+                {podeFila
+                  ? `${aguardando} aguardando · ${emAtendimento} em atendimento`
+                  : "Aguardando ou chamados na recepção"}
+              </small>
+            </div>
           </div>
+          <Bichinhos />
+          {podeFila && (
+            <p className="inicio-resumo-fila">
+              {proximoFila
+                ? <>Próximo da fila: <strong>{proximoFila.patient?.name || "Paciente"}</strong> às {proximoFila.time}{proximoFila.patient?.preferential ? ` · Preferencial${proximoFila.patient.preferentialReason ? ` · ${proximoFila.patient.preferentialReason}` : ""}` : ""}. </>
+                : "Ninguém aguardando agora. "}
+              {preferenciaisAguardando > 0
+                ? `${preferenciaisAguardando} preferencia${preferenciaisAguardando === 1 ? "l" : "is"} aguardando.`
+                : "Nenhum preferencial aguardando."}
+            </p>
+          )}
         </div>
 
         <div className="inicio-chegou">
@@ -444,7 +514,7 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
                       </small>
                     </span>
                     {i.patient?.preferential && (
-                      <span className="inicio-preferencial">Preferencial{(i.patient.age ?? 0) >= 60 ? " · 60+" : ""}</span>
+                      <span className="inicio-preferencial">Preferencial{i.patient.preferentialReason ? ` · ${i.patient.preferentialReason}` : ""}</span>
                     )}
                     <span className={`inicio-status is-${i.status}`}>{STATUS_LABEL[i.status] || i.status}</span>
                     {podeAgenda && (

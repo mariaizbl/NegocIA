@@ -924,3 +924,27 @@ button.inicio-card:focus-visible,
     animation: none;
   }
 }
+
+/* Bichinhos pequenos embaixo do numero de pacientes na clinica */
+.inicio-destaque-esquerda { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.inicio-bichinhos { width: min(280px, 100%); height: auto; align-self: flex-start; }
+.inicio-bichinho { transform-box: fill-box; transform-origin: center bottom; }
+.inicio-bichinho.is-gato { animation: inicio-bichinho-pula 2.6s ease-in-out infinite; }
+.inicio-bichinho.is-coelho { animation: inicio-bichinho-pula 2.6s ease-in-out 0.45s infinite; }
+.inicio-bichinho.is-passaro { animation: inicio-bichinho-pula 2.6s ease-in-out 0.9s infinite; }
+.inicio-bichinho-braco { transform-box: fill-box; transform-origin: left bottom; animation: inicio-mascote-acena 1.8s ease-in-out infinite; }
+.inicio-bichinho-esteto { transform-box: fill-box; transform-origin: center top; animation: inicio-bichinho-balanca 2.2s ease-in-out infinite; }
+.inicio-bichinho-prancheta { transform-box: fill-box; transform-origin: left center; animation: inicio-bichinho-balanca 2.8s ease-in-out infinite; }
+@keyframes inicio-bichinho-pula {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes inicio-bichinho-balanca {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(5deg); }
+}
+.inicio-resumo-fila { margin: 0; color: var(--tinta-3); font-size: var(--fs-sm); line-height: 1.45; }
+.inicio-resumo-fila strong { color: var(--tinta-1); }
+@media (prefers-reduced-motion: reduce) {
+  .inicio-bichinho, .inicio-bichinho-braco, .inicio-bichinho-esteto, .inicio-bichinho-prancheta { animation: none; }
+}

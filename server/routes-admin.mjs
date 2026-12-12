@@ -22,6 +22,7 @@ import { dispatchWebhookEvent } from "./webhooks.mjs";
 import { openSusDatabase, resolveSusDbPath } from "./datasus.mjs";
 import { countClinicSusAlerts } from "./sus-clinica.mjs";
 import { touchProblemFromNote } from "./problemas.mjs";
+import { normalizePreferentialCondition, preferentialInfo } from "./preferencial.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, "..", "data");
@@ -385,9 +386,8 @@ function formatAppointmentRow(row, baseOrigin = "", clinicName = "") {
           allergies: row.patient_allergies || "",
           birthDate: row.patient_birth_date || "",
           age: idadeDoPaciente(row.patient_birth_date),
-          // Preferencial: idoso (60+) automatico ou marcado pela recepcao.
-          preferential: Boolean(row.patient_preferential) || (idadeDoPaciente(row.patient_birth_date) ?? 0) >= 60,
-          preferentialManual: Boolean(row.patient_preferential),
+          // Preferencial por criterio: 60+ automatico ou condicao cadastrada na ficha.
+          ...preferentialInfo(idadeDoPaciente(row.patient_birth_date), row.patient_preferential_condition),
         }
       : null,
     professional: {
@@ -848,7 +848,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1312,7 +1312,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1389,7 +1389,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1694,7 +1694,7 @@ export function createAdminRouter(db) {
           SELECT
             a.*,
             p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-            p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+            p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
             pr.name AS professional_name, pr.role AS professional_role,
             pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
             s.name AS service_name, s.category AS service_category,
@@ -1898,7 +1898,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2012,7 +2012,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2067,7 +2067,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2093,8 +2093,8 @@ export function createAdminRouter(db) {
 
   /**
    * POST /api/admin/appointments/:id/preferential
-   * Marca/desmarca o paciente como preferencial (manual). Idoso 60+ ja e
-   * preferencial automatico pela data de nascimento.
+   * Ajusta a CONDICAO preferencial cadastrada na ficha (TEA, gestante etc.).
+   * Nao existe mais liga/desliga solto: sem criterio (60+ ou condicao), e normal.
    */
   router.post("/appointments/:id/preferential", (req, res) => {
     const clinic = req.clinic;
@@ -2107,14 +2107,18 @@ export function createAdminRouter(db) {
     if (!current.patient_id) {
       return res.status(400).json({ error: "Agendamento sem paciente cadastrado.", code: "NO_PATIENT" });
     }
-    const patient = db
-      .prepare("SELECT preferential FROM patients WHERE id = ? AND clinic_id = ?")
-      .get(current.patient_id, clinic.id);
-    const next = req.body?.preferential === undefined ? (patient?.preferential ? 0 : 1) : req.body.preferential ? 1 : 0;
-    db.prepare("UPDATE patients SET preferential = ?, updated_at = ? WHERE id = ? AND clinic_id = ?")
-      .run(next, new Date().toISOString(), current.patient_id, clinic.id);
-    audit(db, req, "patient.preferential", { status: 200, meta: { patientId: current.patient_id, preferential: Boolean(next) } });
-    return res.json({ ok: true, patientId: current.patient_id, preferentialManual: Boolean(next) });
+    if (req.body?.preferentialCondition === undefined) {
+      return res.status(400).json({
+        error: "Informe a condicao preferencial do paciente (ou vazio para nenhuma).",
+        code: "CONDITION_REQUIRED",
+      });
+    }
+    const condition = normalizePreferentialCondition(req.body.preferentialCondition);
+    db.prepare("UPDATE patients SET preferential_condition = ?, preferential = 0, updated_at = ? WHERE id = ? AND clinic_id = ?")
+      .run(condition, new Date().toISOString(), current.patient_id, clinic.id);
+    audit(db, req, "patient.preferential_condition", { status: 200, meta: { patientId: current.patient_id, condition } });
+    const patient = db.prepare("SELECT birth_date FROM patients WHERE id = ? AND clinic_id = ?").get(current.patient_id, clinic.id);
+    return res.json({ ok: true, patientId: current.patient_id, ...preferentialInfo(idadeDoPaciente(patient?.birth_date), condition) });
   });
 
   /**
@@ -2176,7 +2180,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2301,7 +2305,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2381,6 +2385,8 @@ export function createAdminRouter(db) {
         email: r.email,
         cpf: r.cpf,
         birthDate: r.birth_date,
+        preferentialCondition: r.preferential_condition || "",
+        ...preferentialInfo(idadeDoPaciente(r.birth_date), r.preferential_condition),
         stage: r.stage,
         estimatedValueCents: r.estimated_value_cents,
         source: r.source,
@@ -2511,9 +2517,9 @@ export function createAdminRouter(db) {
       INSERT INTO patients (
         id, clinic_id, name, phone, email, cpf, birth_date, stage,
         estimated_value_cents, source, utm_source, utm_campaign,
-        allergies, medications, blood_type, chief_complaint,
+        allergies, medications, blood_type, chief_complaint, preferential_condition,
         tags_json, stage_history_json, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       patientId,
       clinic.id,
@@ -2531,6 +2537,7 @@ export function createAdminRouter(db) {
       String(body.medications || "").trim().slice(0, 400),
       String(body.bloodType || "").trim().slice(0, 10),
       String(body.chiefComplaint || "").trim().slice(0, 500),
+      normalizePreferentialCondition(body.preferentialCondition),
       JSON.stringify(tags),
       stageHistory,
       String(body.notes || "").trim().slice(0, 2000),
@@ -2556,6 +2563,8 @@ export function createAdminRouter(db) {
         email: row.email,
         cpf: row.cpf,
         birthDate: row.birth_date,
+        preferentialCondition: row.preferential_condition || "",
+        ...preferentialInfo(idadeDoPaciente(row.birth_date), row.preferential_condition),
         stage: row.stage,
         estimatedValueCents: row.estimated_value_cents,
         source: row.source,
@@ -2592,7 +2601,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2694,6 +2703,8 @@ export function createAdminRouter(db) {
         email: pat.email,
         cpf: pat.cpf,
         birthDate: pat.birth_date,
+        preferentialCondition: pat.preferential_condition || "",
+        ...preferentialInfo(idadeDoPaciente(pat.birth_date), pat.preferential_condition),
         stage: pat.stage,
         estimatedValueCents: pat.estimated_value_cents,
         source: pat.source,
@@ -2806,6 +2817,7 @@ export function createAdminRouter(db) {
         medications = ?,
         blood_type = ?,
         chief_complaint = ?,
+        preferential_condition = ?,
         tags_json = ?,
         stage_history_json = ?,
         notes = ?,
@@ -2828,6 +2840,9 @@ export function createAdminRouter(db) {
       body.chiefComplaint !== undefined
         ? String(body.chiefComplaint).trim().slice(0, 500)
         : current.chief_complaint,
+      body.preferentialCondition !== undefined
+        ? normalizePreferentialCondition(body.preferentialCondition)
+        : current.preferential_condition || "",
       nextTagsJson,
       nextStageHistory,
       body.notes !== undefined ? String(body.notes).trim().slice(0, 2000) : current.notes,
@@ -2846,6 +2861,8 @@ export function createAdminRouter(db) {
         email: updated.email,
         cpf: updated.cpf,
         birthDate: updated.birth_date,
+        preferentialCondition: updated.preferential_condition || "",
+        ...preferentialInfo(idadeDoPaciente(updated.birth_date), updated.preferential_condition),
         stage: updated.stage,
         estimatedValueCents: updated.estimated_value_cents,
         source: updated.source,

@@ -617,6 +617,7 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
         utm_source: "google",
         utm_campaign: "checkup-jardins",
         allergies: "Dipirona (urticária leve)",
+        preferential_condition: "tea",
         medications: "Levotiroxina 50mcg em jejum",
         blood_type: "A+",
         chief_complaint: "Check-up anual e cansaço no fim da tarde",
@@ -1009,10 +1010,10 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
       INSERT INTO patients (
         id, clinic_id, name, phone, email, cpf, birth_date, stage,
         estimated_value_cents, source, utm_source, utm_campaign,
-        allergies, medications, blood_type, chief_complaint,
+        allergies, medications, blood_type, chief_complaint, preferential_condition,
         triage_json, tags_json, stage_history_json, notes, last_visit_at,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     for (const p of patients) {
@@ -1030,7 +1031,7 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
       insertPatient.run(
         p.id, p.clinic_id, p.name, p.phone, p.email, p.cpf, p.birth_date, p.stage,
         p.estimated_value_cents, p.source, p.utm_source, p.utm_campaign,
-        p.allergies, p.medications, p.blood_type, p.chief_complaint,
+        p.allergies, p.medications, p.blood_type, p.chief_complaint, p.preferential_condition || "",
         JSON.stringify({}), tags, history, "", p.last_visit_at, created, nowIso,
       );
     }

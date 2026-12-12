@@ -212,6 +212,7 @@ CREATE TABLE IF NOT EXISTS patients (
   utm_campaign TEXT NOT NULL DEFAULT '',
   allergies TEXT NOT NULL DEFAULT '',
   preferential INTEGER NOT NULL DEFAULT 0,
+  preferential_condition TEXT NOT NULL DEFAULT '',
   medications TEXT NOT NULL DEFAULT '',
   blood_type TEXT NOT NULL DEFAULT '',
   chief_complaint TEXT NOT NULL DEFAULT '',
@@ -518,6 +519,7 @@ export function openDatabase(dbPath = process.env.NEGOCIA_DB_PATH || DEFAULT_DB_
   ensureColumn(db, "clinic_members", "professional_id", "TEXT DEFAULT NULL");
   ensureColumn(db, "appointments", "risk", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "patients", "preferential", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "patients", "preferential_condition", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "appointments", "escuta_json", "TEXT NOT NULL DEFAULT '{}'");
   ensureColumn(db, "appointments", "started_at", "TEXT DEFAULT NULL");
   ensureColumn(db, "appointments", "finished_at", "TEXT DEFAULT NULL");
