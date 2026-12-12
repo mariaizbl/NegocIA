@@ -4232,3 +4232,302 @@ html.sem-transicao *::after {
     font-size: var(--fs-lg);
   }
 }
+
+/* ==========================================================================
+   LOGIN COM ARTE DE FUNDO ANIMADA
+   Fundo lilas/violeta vivo: degradê respirando, formas organicas ondulando,
+   brilhos flutuando e as mulheres da recepcao deslizando ao abrir.
+   Formulario em card de vidro fosco por cima. Animacao propria em CSS/SVG.
+   ========================================================================== */
+
+.auth-stage {
+  min-height: 100dvh;
+  padding: clamp(16px, 4vh, 40px) clamp(16px, 5vw, 72px);
+  justify-content: flex-start;
+  background:
+    radial-gradient(90% 90% at 85% 10%, rgba(150, 117, 255, 0.35), transparent 60%),
+    radial-gradient(70% 80% at 8% 90%, rgba(108, 22, 255, 0.22), transparent 62%),
+    linear-gradient(115deg, #efeafc 0%, #ddd0f8 38%, #c9b4f2 68%, #e6dcfb 100%);
+  background-size: 100% 100%, 100% 100%, 220% 220%;
+  animation: auth-ceu-respira 22s ease-in-out infinite alternate;
+}
+
+@keyframes auth-ceu-respira {
+  from { background-position: 0% 0%, 0% 0%, 0% 40%; }
+  to { background-position: 0% 0%, 0% 0%, 100% 60%; }
+}
+
+.auth-stage::before {
+  content: none;
+}
+
+.auth-arte {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Mulheres da recepcao: entram deslizando e depois flutuam de leve */
+.auth-arte-fundo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(68vw, 1180px);
+  height: 100%;
+  object-fit: cover;
+  object-position: 90% center;
+  opacity: 0.96;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 26%, #000 52%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 26%, #000 52%);
+  animation:
+    auth-mulheres-entra 1.5s cubic-bezier(0.22, 0.9, 0.3, 1) both,
+    auth-mulheres-flutua 9s ease-in-out 1.6s infinite alternate;
+}
+
+@keyframes auth-mulheres-entra {
+  from { opacity: 0; transform: translateX(110px); }
+  to { opacity: 0.96; transform: translateX(0); }
+}
+
+@keyframes auth-mulheres-flutua {
+  from { transform: translateY(0) scale(1.012); }
+  to { transform: translateY(-12px) scale(1.012); }
+}
+
+/* Orbes de luz desfocados derivando devagar */
+.auth-arte-orbe {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(46px);
+  will-change: transform;
+}
+
+.auth-arte-orbe-a {
+  width: 420px;
+  height: 420px;
+  left: -120px;
+  top: -140px;
+  background: rgba(150, 117, 255, 0.5);
+  animation: auth-orbe-deriva 16s ease-in-out infinite alternate;
+}
+
+.auth-arte-orbe-b {
+  width: 320px;
+  height: 320px;
+  left: 34%;
+  bottom: -160px;
+  background: rgba(108, 22, 255, 0.34);
+  animation: auth-orbe-deriva 20s ease-in-out -6s infinite alternate-reverse;
+}
+
+.auth-arte-orbe-c {
+  width: 240px;
+  height: 240px;
+  right: 6%;
+  top: -90px;
+  background: rgba(203, 184, 255, 0.65);
+  animation: auth-orbe-deriva 14s ease-in-out -3s infinite alternate;
+}
+
+@keyframes auth-orbe-deriva {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(56px, 40px) scale(1.14); }
+}
+
+/* Ondas organicas na base, deslizando em ritmos diferentes */
+.auth-arte-ondas {
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 200%;
+  height: min(34vh, 320px);
+  display: block;
+}
+
+.auth-onda {
+  will-change: transform;
+}
+
+.auth-onda-1 {
+  fill: rgba(150, 117, 255, 0.20);
+  animation: auth-onda-desliza 26s linear infinite;
+}
+
+.auth-onda-2 {
+  fill: rgba(108, 22, 255, 0.16);
+  animation: auth-onda-desliza 18s linear infinite reverse;
+}
+
+.auth-onda-3 {
+  fill: rgba(76, 13, 255, 0.14);
+  animation: auth-onda-desliza 12s linear infinite;
+}
+
+@keyframes auth-onda-desliza {
+  from { transform: translateX(0); }
+  to { transform: translateX(-1440px); }
+}
+
+/* Brilhos subindo e sumindo, como poeira de luz */
+.auth-particula {
+  position: absolute;
+  left: var(--px);
+  bottom: -12px;
+  width: var(--ps);
+  height: var(--ps);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(203, 184, 255, 0.55) 55%, transparent 72%);
+  opacity: 0;
+  animation: auth-particula-sobe var(--pd) ease-in infinite;
+  animation-delay: var(--patraso);
+  will-change: transform, opacity;
+}
+
+@keyframes auth-particula-sobe {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.7); }
+  14% { opacity: 0.9; }
+  55% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate3d(28px, -92vh, 0) scale(1.25); }
+}
+
+/* Frase no canto inferior direito, sobre a arte */
+.auth-arte-legenda {
+  position: absolute;
+  right: clamp(20px, 4vw, 56px);
+  bottom: clamp(20px, 4vh, 44px);
+  max-width: 380px;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  text-align: right;
+  color: #2a1a5e;
+  animation: auth-shell-entra 1s ease-out 0.55s both;
+}
+
+.auth-arte-legenda .auth-rail-frase {
+  font-size: var(--fs-lg);
+  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.75);
+}
+
+.auth-arte-legenda .auth-rail-seguranca {
+  color: #45307e;
+}
+
+/* Card de vidro fosco com o formulario */
+.auth-shell {
+  position: relative;
+  z-index: 1;
+  width: min(462px, 100%);
+  display: block;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.78), rgba(248, 246, 250, 0.58));
+  box-shadow:
+    0 30px 70px rgba(58, 10, 168, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  animation: auth-shell-entra 0.9s cubic-bezier(0.22, 0.9, 0.3, 1) 0.18s both;
+}
+
+.auth-form-pane {
+  padding: clamp(26px, 4vw, 40px);
+  gap: var(--sp-4);
+}
+
+.auth-shell .input {
+  background-color: rgba(255, 255, 255, 0.82);
+}
+
+.auth-shell .btn-primary {
+  box-shadow: 0 12px 26px rgba(108, 22, 255, 0.35);
+}
+
+/* Tema escuro: mesma arte, veu violeta profundo e vidro escuro */
+[data-theme="dark"] .auth-stage {
+  background:
+    radial-gradient(90% 90% at 85% 10%, rgba(108, 22, 255, 0.4), transparent 60%),
+    radial-gradient(70% 80% at 8% 90%, rgba(76, 13, 255, 0.35), transparent 62%),
+    linear-gradient(115deg, #17102e 0%, #241547 40%, #31205f 70%, #1d1238 100%);
+  background-size: 100% 100%, 100% 100%, 220% 220%;
+}
+
+[data-theme="dark"] .auth-arte-fundo {
+  opacity: 0.5;
+}
+
+[data-theme="dark"] .auth-arte-legenda {
+  color: #e9e2ff;
+}
+
+[data-theme="dark"] .auth-arte-legenda .auth-rail-frase {
+  text-shadow: 0 1px 14px rgba(10, 4, 32, 0.8);
+}
+
+[data-theme="dark"] .auth-arte-legenda .auth-rail-seguranca {
+  color: #cbb8ff;
+}
+
+[data-theme="dark"] .auth-shell {
+  border-color: rgba(203, 184, 255, 0.28);
+  background: linear-gradient(160deg, rgba(38, 27, 78, 0.82), rgba(24, 16, 52, 0.68));
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(203, 184, 255, 0.25);
+}
+
+[data-theme="dark"] .auth-shell .input {
+  background-color: rgba(16, 10, 38, 0.55);
+}
+
+/* Celular: arte vira fundo suave atras do card, sem espremer nada */
+@media (max-width: 860px) {
+  .auth-stage {
+    justify-content: center;
+    align-items: flex-end;
+    padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .auth-arte-fundo {
+    width: 100%;
+    height: 58%;
+    object-position: 74% 18%;
+    opacity: 0.85;
+    -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 98%);
+    mask-image: linear-gradient(180deg, #000 55%, transparent 98%);
+  }
+
+  .auth-arte-legenda {
+    display: none;
+  }
+
+  .auth-shell {
+    width: min(462px, 100%);
+  }
+
+  .auth-form-pane {
+    padding: 26px 22px;
+  }
+
+  .auth-brand-name {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-stage,
+  .auth-arte-fundo,
+  .auth-arte-orbe,
+  .auth-onda,
+  .auth-particula,
+  .auth-arte-legenda,
+  .auth-shell {
+    animation: none;
+  }
+
+  .auth-particula {
+    display: none;
+  }
+}

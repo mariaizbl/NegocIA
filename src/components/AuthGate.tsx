@@ -146,20 +146,69 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Particulas da arte de fundo: posicoes fixas para a animacao ser leve e estavel.
+  const particulas = [
+    { x: "6%", s: 5, d: "11s", atraso: "0s" },
+    { x: "14%", s: 3, d: "14s", atraso: "2.4s" },
+    { x: "23%", s: 6, d: "12s", atraso: "5s" },
+    { x: "32%", s: 3, d: "16s", atraso: "1.2s" },
+    { x: "41%", s: 4, d: "13s", atraso: "7s" },
+    { x: "50%", s: 3, d: "15s", atraso: "3.6s" },
+    { x: "58%", s: 5, d: "11.5s", atraso: "6.2s" },
+    { x: "66%", s: 3, d: "14.5s", atraso: "0.8s" },
+    { x: "74%", s: 4, d: "12.5s", atraso: "4.4s" },
+    { x: "82%", s: 6, d: "16.5s", atraso: "2s" },
+    { x: "89%", s: 3, d: "13.5s", atraso: "8s" },
+    { x: "95%", s: 4, d: "12s", atraso: "5.6s" },
+  ];
+
   return (
     <div className="auth-stage">
-      <div className="auth-shell">
-        <aside className="auth-rail" aria-label="Recepção da clínica">
-          <img className="auth-rail-fundo" src="/fundo-recepcao.jpg" alt="" aria-hidden="true" />
-          <div className="auth-rail-overlay">
-            <p className="auth-rail-frase">Sua clínica organizada, do agendamento ao retorno.</p>
-            <span className="auth-rail-seguranca">
-              <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
-              Acesso protegido da sua equipe
-            </span>
-          </div>
-        </aside>
+      {/* Arte de fundo animada: formas organicas ondulando, brilhos flutuando
+          e as mulheres da recepcao deslizando ao abrir. */}
+      <div className="auth-arte" aria-hidden="true">
+        <span className="auth-arte-orbe auth-arte-orbe-a" />
+        <span className="auth-arte-orbe auth-arte-orbe-b" />
+        <span className="auth-arte-orbe auth-arte-orbe-c" />
+        <img className="auth-arte-fundo" src="/fundo-recepcao.jpg" alt="" />
+        <svg className="auth-arte-ondas" viewBox="0 0 2880 320" preserveAspectRatio="none" focusable="false">
+          <path
+            className="auth-onda auth-onda-1"
+            d="M0,190 C240,110 480,270 720,190 C960,110 1200,270 1440,190 C1680,110 1920,270 2160,190 C2400,110 2640,270 2880,190 L2880,320 L0,320 Z"
+          />
+          <path
+            className="auth-onda auth-onda-2"
+            d="M0,230 C240,160 480,300 720,230 C960,160 1200,300 1440,230 C1680,160 1920,300 2160,230 C2400,160 2640,300 2880,230 L2880,320 L0,320 Z"
+          />
+          <path
+            className="auth-onda auth-onda-3"
+            d="M0,268 C240,214 480,318 720,268 C960,214 1200,318 1440,268 C1680,214 1920,318 2160,268 C2400,214 2640,318 2880,268 L2880,320 L0,320 Z"
+          />
+        </svg>
+        {particulas.map((p, i) => (
+          <span
+            key={i}
+            className="auth-particula"
+            style={
+              {
+                "--px": p.x,
+                "--ps": `${p.s}px`,
+                "--pd": p.d,
+                "--patraso": p.atraso,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+        <div className="auth-arte-legenda">
+          <p className="auth-rail-frase">Sua clínica organizada, do agendamento ao retorno.</p>
+          <span className="auth-rail-seguranca">
+            <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+            Acesso protegido da sua equipe
+          </span>
+        </div>
+      </div>
 
+      <div className="auth-shell">
         <main className="auth-form-pane">
           <div className="auth-form-top">
             <div>
