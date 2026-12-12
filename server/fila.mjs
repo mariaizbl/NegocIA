@@ -392,7 +392,7 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
     db.prepare(`
       INSERT INTO appointments (id, clinic_id, patient_id, professional_id, service_id, kind, title, starts_at, ends_at, duration_min,
         status, price_cents, deposit_cents, deposit_status, checked_in_at, confirmed_at, channel, chief_complaint, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 'consultation', ?, ?, ?, ?, 'waiting', ?, 0, 'waived', ?, ?, 'demanda', ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, 'fit_in', ?, ?, ?, ?, 'waiting', ?, 0, 'waived', ?, ?, 'demanda', ?, ?, ?)
     `).run(
       id,
       req.clinic.id,

@@ -496,13 +496,32 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       (a) => a.status === "confirmed" || a.status === "scheduled",
     );
 
-    const ordered = [...called, ...waiting, ...inProgress, ...upcoming.slice(0, 4)];
+    // Sala de espera organizada por faixa de hora: linha das 09h, depois
+    // 10h, 11h... Dentro da hora, ordem do horario. Encaixe (kind fit_in
+    // ou demanda espontanea) entra na faixa da hora dele, com selo.
+    const ordered = activeToday;
+    const byHour = new Map<number, AppointmentItem[]>();
+    for (const a of ordered) {
+      const hour = Number((a.time || a.startsAt.slice(11, 16)).slice(0, 2));
+      const key = Number.isFinite(hour) ? hour : 0;
+      byHour.set(key, [...(byHour.get(key) || []), a]);
+    }
+    const groups = [...byHour.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([hour, items]) => ({
+        hour,
+        label: `${String(hour).padStart(2, "0")}h`,
+        items,
+        fitInCount: items.filter((a) => a.kind === "fit_in" || a.channel === "demanda").length,
+      }));
     return {
       ordered,
+      groups,
       calledCount: called.length,
       waitingCount: waiting.length,
       inProgressCount: inProgress.length,
       upcomingCount: upcoming.length,
+      fitInCount: ordered.filter((a) => a.kind === "fit_in" || a.channel === "demanda").length,
     };
   }, [todayQueue, consultorio, selectedProfId]);
 
@@ -979,6 +998,11 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                 <span className="mono">{waitingRoom.waitingCount}</span> aguardando ·{" "}
                 <span className="mono">{waitingRoom.inProgressCount}</span> em consulta ·{" "}
                 <span className="mono">{waitingRoom.upcomingCount}</span> próximos hoje
+                {waitingRoom.fitInCount > 0 && (
+                  <>
+                    {" "}· <span className="mono">{waitingRoom.fitInCount}</span> encaixe(s)
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -1004,15 +1028,25 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
             </span>
           </div>
         ) : (
-          <div className="ag-waiting-strip">
-            {waitingRoom.ordered.map((appt) => {
+          <div className="ag-wait-groups">
+            {waitingRoom.groups.map((group) => (
+              <section key={group.hour} className="ag-wait-hour" aria-label={`Horário das ${group.label}`}>
+                <div className="ag-wait-hour-head">
+                  <span className="ag-wait-hour-label mono">{group.label}</span>
+                  <span className="ag-wait-hour-count">
+                    {group.items.length} paciente{group.items.length === 1 ? "" : "s"}
+                    {group.fitInCount > 0 && ` · ${group.fitInCount} encaixe${group.fitInCount === 1 ? "" : "s"}`}
+                  </span>
+                </div>
+                <div className="ag-waiting-strip">
+            {group.items.map((appt) => {
               const st = STATUS_META[appt.status] || STATUS_META.scheduled;
               const isBusy = busyId === appt.id;
               const pixPending = !consultorio && appt.depositCents > 0 && appt.depositStatus === "pending";
               const pixPaid = !consultorio && appt.depositCents > 0 && appt.depositStatus === "paid";
 
               return (
-                <article key={appt.id} className={`ag-wait-item is-${appt.status}`}>
+                <article key={appt.id} className={`ag-wait-item is-${appt.status}${appt.kind === "fit_in" || appt.channel === "demanda" ? " is-fit-in" : ""}`}>
                   <div className="ag-wait-top">
                     <button
                       type="button"
@@ -1038,6 +1072,12 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                   </div>
 
                   <div className="ag-wait-flags">
+                    {(appt.kind === "fit_in" || appt.channel === "demanda") && (
+                      <span className="ag-flag is-encaixe">
+                        <CalendarClock size={13} strokeWidth={2} />
+                        Encaixe
+                      </span>
+                    )}
                     {pixPaid && (
                       <span className="ag-flag is-ok">
                         <ShieldCheck size={13} strokeWidth={2} />
@@ -1186,6 +1226,9 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                 </article>
               );
             })}
+                </div>
+              </section>
+            ))}
           </div>
         )}
       </section>

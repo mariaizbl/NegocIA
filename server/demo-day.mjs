@@ -17,7 +17,7 @@ const PLAN = [
   [-120, "prof_rafael", "pat_10", "completed", "Retorno de exames"],
   [-40, "prof_rafael", "pat_02", "waiting_escuta", "Pressão alta e dor de cabeça"],
   [-25, "prof_rafael", "pat_06", "waiting", "Cansaço e falta de ar"],
-  [-10, "prof_rafael", "pat_13", "waiting", "Palpitação"],
+  [-10, "prof_rafael", "pat_13", "waiting", "Palpitação", "fit_in"],
   [45, "prof_rafael", "pat_08", "confirmed", ""],
   [120, "prof_rafael", "pat_12", "scheduled", ""],
   [-60, "prof_helena", "pat_01", "completed", "Check-up anual"],
@@ -96,10 +96,10 @@ export function ensureDemoDay(db, now = new Date()) {
     INSERT INTO appointments (id, clinic_id, patient_id, professional_id, service_id, kind, title, starts_at, ends_at, duration_min,
       status, price_cents, deposit_cents, deposit_status, deposit_paid_at, confirmed_at, checked_in_at, started_at, finished_at,
       chief_complaint, escuta_json, risk, channel, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, 'consultation', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'site', ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'site', ?, ?)
   `);
   let n = 0;
-  PLAN.forEach(([offset, profId, patId, kind, complaint], i) => {
+  PLAN.forEach(([offset, profId, patId, kind, complaint, apptKind], i) => {
     if (!profs.has(profId) || !patients.has(patId)) return;
     const svc = services[i % services.length];
     const start = new Date(base + offset * 60000);
@@ -122,6 +122,7 @@ export function ensureDemoDay(db, now = new Date()) {
       patId,
       profId,
       svc.id,
+      apptKind || "consultation",
       svc.name,
       toSaoPauloIso(start),
       toSaoPauloIso(end),

@@ -126,9 +126,15 @@ h3,
 }
 
 .fx-brand-name {
-  font-size: 19px;
+  font-family: var(--fonte-marca);
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
+  color: var(--marca-nome);
+}
+
+.fx-brand-ia {
+  color: var(--marca-ia);
 }
 
 /* Botoes de icone da lateral */
@@ -1624,4 +1630,8 @@ button.kpi-card:hover {
 @media (max-width: 960px) {
   .fx-shell, .fx-shell.is-mini { grid-template-columns: minmax(0, 1fr); }
   .fx-sidebar-wrap.is-mobile-open { width: min(320px, calc(100vw - 20px)); }
+}
+
+.px-help-card .fx-brand-name {
+  font-size: inherit;
 }

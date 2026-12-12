@@ -87,6 +87,15 @@
 
   /* Tipografia */
   --fonte-titulo: "Manrope Variable", "Manrope", system-ui, -apple-system, sans-serif;
+  /* Nome NegocIA: fonte arredondada premium, Negoc navy e IA violeta claro */
+  --fonte-marca: "Plus Jakarta Sans Local", "Manrope Variable", "Manrope", ui-rounded, system-ui, sans-serif;
+  --marca-nome: #111827;
+  --marca-ia: #9675ff;
+  /* Ilustracoes proprias (medico e mascote da tela inicial) */
+  --ilustra-pele: #f2c9a4;
+  --ilustra-cabelo: #2b2440;
+  --ilustra-jaleco: #ffffff;
+  --ilustra-roupa: #6c16ff;
   --fonte-texto: "Manrope Variable", "Manrope", system-ui, -apple-system, sans-serif;
   --fonte-mono: "Manrope Variable", "Manrope", system-ui, sans-serif;
 
@@ -226,6 +235,8 @@
   --erro-borda: #592525;
   --info: #8a36ff;
   --info-suave: #172346;
+  --marca-nome: #f2f3fa;
+  --marca-ia: #b79cff;
   --info-borda: #26386b;
 
   --pastel-menta: #163325;

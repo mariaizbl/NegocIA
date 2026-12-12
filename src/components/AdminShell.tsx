@@ -532,7 +532,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
               <span className="fx-brand-mark" aria-hidden="true">
                 <NegocIALogo size={28} />
               </span>
-              {!compact && <span className="fx-brand-name">NegocIA</span>}
+              {!compact && <span className="fx-brand-name">Negoc<span className="fx-brand-ia">IA</span></span>}
             </button>
             <button
               type="button"
@@ -657,7 +657,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
           {!compact && (
             <section className="px-help-card" aria-label="Ajuda do NegocIA">
               <span className="px-help-icon" aria-hidden="true"><Sparkles size={16} strokeWidth={2} /></span>
-              <strong>Central NegocIA</strong>
+              <strong>Central <span className="fx-brand-name">Negoc<span className="fx-brand-ia">IA</span></span></strong>
               <p>Busca, atalhos e ajustes da clínica em um só lugar.</p>
               <button
                 type="button"

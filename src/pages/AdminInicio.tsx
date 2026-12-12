@@ -10,6 +10,7 @@ import {
   Radar,
   Settings,
   Tv,
+  UserCheck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -73,11 +74,62 @@ function primeiroNome(name: string): string {
   return limpo.split(/\s+/)[0] || limpo;
 }
 
+function iniciais(name: string): string {
+  const partes = String(name || "").replace(/^(Dra?\.|Enf\.)\s+/i, "").trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return "?";
+  return (partes[0][0] + (partes[1]?.[0] || "")).toUpperCase();
+}
+
+/** Ilustração própria de médico em SVG: jaleco, estetoscópio e crachá. Sem foto e sem imagem gerada. */
+function MedicoIlustracao() {
+  return (
+    <svg className="inicio-medico" viewBox="0 0 180 170" role="img" aria-label="Ilustração de médico">
+      <circle cx="90" cy="86" r="78" fill="var(--info-suave)" opacity="0.55" />
+      <path d="M38 170c2-34 22-52 52-52s50 18 52 52Z" fill="var(--ilustra-jaleco)" />
+      <path d="M74 122h32l-16 34Z" fill="var(--ilustra-roupa)" />
+      <path d="M74 122l16 34 16-34 10 6-26 42-26-42Z" fill="var(--ilustra-jaleco)" opacity="0.92" />
+      <rect x="82" y="96" width="16" height="22" rx="7" fill="var(--ilustra-pele)" />
+      <circle cx="90" cy="72" r="34" fill="var(--ilustra-pele)" />
+      <path d="M56 70c-2-26 14-40 34-40s36 14 34 40c-8-14-18-20-34-20s-26 6-34 20Z" fill="var(--ilustra-cabelo)" />
+      <circle cx="78" cy="74" r="3.4" fill="var(--ilustra-cabelo)" />
+      <circle cx="102" cy="74" r="3.4" fill="var(--ilustra-cabelo)" />
+      <path d="M80 88c6 5 14 5 20 0" fill="none" stroke="var(--ilustra-cabelo)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M66 124c0 20 10 30 24 30s24-10 24-30" fill="none" stroke="var(--ilustra-cabelo)" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="90" cy="158" r="7" fill="var(--info)" />
+      <circle cx="90" cy="158" r="3" fill="var(--ilustra-jaleco)" />
+      <rect x="112" y="138" width="18" height="24" rx="3" fill="var(--info-suave)" />
+      <path d="M121 144v12M115 150h12" stroke="var(--info)" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Bichinho animado próprio em SVG, discreto, para animar a equipe. */
+function Mascote() {
+  return (
+    <svg className="inicio-mascote" viewBox="0 0 96 96" role="img" aria-label="Mascote do NegocIA acenando">
+      <g className="inicio-mascote-corpo">
+        <path d="M70 52c10-4 16-12 17-22" fill="none" stroke="var(--marca-ia)" strokeWidth="7" strokeLinecap="round" className="inicio-mascote-braco" />
+        <rect x="18" y="22" width="56" height="56" rx="26" fill="var(--ilustra-jaleco)" stroke="var(--marca-ia)" strokeWidth="3" />
+        <rect x="30" y="58" width="32" height="14" rx="7" fill="var(--info-suave)" opacity="0.85" />
+        <g className="inicio-mascote-olhos">
+          <circle cx="38" cy="46" r="4.5" fill="var(--info)" />
+          <circle cx="54" cy="46" r="4.5" fill="var(--info)" />
+        </g>
+        <path d="M40 56c4 3 8 3 12 0" fill="none" stroke="var(--info)" strokeWidth="3" strokeLinecap="round" />
+        <path d="M46 22c0-7 5-11 11-12" fill="none" stroke="var(--marca-ia)" strokeWidth="5" strokeLinecap="round" />
+        <circle cx="59" cy="10" r="5" fill="var(--marca-ia)" />
+      </g>
+    </svg>
+  );
+}
+
 export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps) {
   const [fila, setFila] = useState<FilaItem[] | null>(null);
   const [caixa, setCaixa] = useState<CaixaHoje | null>(null);
   const [tarefas, setTarefas] = useState<TarefaRecepcao[] | null>(null);
   const [erro, setErro] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [aviso, setAviso] = useState("");
 
   const podeFila = accesses.some((a) => ["recepcao", "enfermagem", "profissional", "gestao", "suporte"].includes(a));
   const podeCaixa = accesses.some((a) => ["recepcao", "financeiro", "gestao", "suporte"].includes(a));
@@ -136,8 +188,37 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
 
   const ativos = (fila || []).filter((i) => i.status !== "cancelled");
   const aguardando = ativos.filter((i) => i.status === "waiting" || i.status === "called").length;
+  const emAtendimento = ativos.filter((i) => i.status === "in_progress").length;
   const concluidos = ativos.filter((i) => i.status === "completed").length;
   const pixHoje = caixa ? caixa.porForma?.pix ?? caixa.porForma?.Pix ?? 0 : 0;
+
+  // Pacientes na clínica agora: aguardando + chamados + em atendimento.
+  const naClinicaAgora = podeFila
+    ? aguardando + emAtendimento
+    : overview
+      ? overview.today.waiting + overview.today.called
+      : null;
+
+  const proximosChegar = ativos
+    .filter((i) => i.status === "scheduled" || i.status === "confirmed")
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .slice(0, 5);
+
+  async function marcarChegou(item: FilaItem) {
+    setBusyId(item.id);
+    setAviso("");
+    try {
+      await api.admin.checkinAppointment(item.id);
+      setFila((prev) =>
+        (prev || []).map((i) => (i.id === item.id ? { ...i, status: "waiting" as FilaItem["status"] } : i)),
+      );
+      setAviso(`${item.patient?.name || "Paciente"} marcado como chegou.`);
+    } catch (err) {
+      setAviso(err instanceof Error ? err.message : "Não foi possível marcar a chegada.");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const cards: { label: string; valor: string; detalhe: string; icon: Atalho["icon"]; section?: AdminSection }[] = [];
   if (podeFila) {
@@ -207,8 +288,8 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
 
   return (
     <div className="inicio-page">
-      <header className="inicio-head">
-        <div>
+      <header className="inicio-hero">
+        <div className="inicio-hero-texto">
           <p className="inicio-data">{hoje}</p>
           <h1 className="inicio-saudacao">
             {saudacao()}, {primeiroNome(ctx.user.name)}
@@ -216,12 +297,16 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
           <p className="inicio-sub">
             {SPACES[space].label} · {ctx.clinic.name}
           </p>
+          {podeFila && (
+            <button type="button" className="inicio-hero-btn" onClick={() => navigate("/admin/agenda")}>
+              <Tv size={16} aria-hidden="true" /> Sala de espera
+            </button>
+          )}
         </div>
-        {podeFila && (
-          <button type="button" className="btn btn-ghost inicio-tv" onClick={() => navigate("/admin/agenda")}>
-            <Tv size={16} aria-hidden="true" /> Sala de espera
-          </button>
-        )}
+        <div className="inicio-hero-arte" aria-hidden="false">
+          <MedicoIlustracao />
+          <Mascote />
+        </div>
       </header>
 
       {erro && (
@@ -229,6 +314,63 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
           {erro}
         </div>
       )}
+
+      <section className="inicio-destaque" aria-label="Pacientes na clínica agora">
+        <div className="inicio-destaque-numero">
+          <span className="inicio-card-icone">
+            <Users size={20} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <div>
+            <strong>{naClinicaAgora === null ? "—" : naClinicaAgora}</strong>
+            <span>paciente{naClinicaAgora === 1 ? "" : "s"} na clínica agora</span>
+            <small>
+              {podeFila
+                ? `${aguardando} aguardando · ${emAtendimento} em atendimento`
+                : "Aguardando ou chamados na recepção"}
+            </small>
+          </div>
+        </div>
+
+        <div className="inicio-chegou">
+          <h2>Marcar quem chegou</h2>
+          {aviso && (
+            <p className="inicio-chegou-aviso" role="status">
+              {aviso}
+            </p>
+          )}
+          {!podeFila ? (
+            <p className="inicio-vazio">A marcação de chegada fica com a recepção e a equipe de atendimento.</p>
+          ) : fila === null ? (
+            <p className="inicio-vazio">Carregando os próximos horários.</p>
+          ) : proximosChegar.length === 0 ? (
+            <p className="inicio-vazio">Nenhum paciente agendado aguardando chegada.</p>
+          ) : (
+            <ul className="inicio-lista">
+              {proximosChegar.map((i) => (
+                <li key={i.id}>
+                  <span className="inicio-hora">{i.time}</span>
+                  <span className="inicio-item-texto">
+                    <strong>{i.patient?.name || "Paciente"}</strong>
+                    <small>
+                      {i.service}
+                      {i.professional?.name ? ` · ${i.professional.name}` : ""}
+                    </small>
+                  </span>
+                  <button
+                    type="button"
+                    className="inicio-chegou-btn"
+                    disabled={busyId === i.id}
+                    onClick={() => void marcarChegou(i)}
+                  >
+                    <UserCheck size={15} aria-hidden="true" />
+                    {busyId === i.id ? "Marcando" : "Chegou"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <section className="inicio-cards" aria-label="Resumo de hoje">
         {cards.map((c) => {
@@ -312,33 +454,47 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
           )}
         </section>
 
-        <section className="inicio-painel" aria-label="Atalhos">
-          <div className="inicio-painel-head">
-            <h2>Atalhos</h2>
-          </div>
-          <div className="inicio-atalhos">
-            {atalhos.map((a) => {
-              const Icon = a.icon;
-              return (
-                <button
-                  key={a.section}
-                  type="button"
-                  className="inicio-atalho"
-                  onClick={() => navigate(adminPathFor(a.section))}
-                >
-                  <span className="inicio-card-icone">
-                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                  </span>
-                  <span className="inicio-atalho-texto">
-                    <strong>{a.label}</strong>
-                    <small>{a.desc}</small>
-                  </span>
-                  <ArrowRight size={15} aria-hidden="true" className="inicio-atalho-seta" />
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <div className="inicio-coluna">
+          <section className="inicio-painel inicio-perfil" aria-label="Seu perfil">
+            <span className="inicio-perfil-iniciais" aria-hidden="true">
+              {iniciais(ctx.user.name)}
+            </span>
+            <div className="inicio-perfil-texto">
+              <strong>{ctx.user.name}</strong>
+              <small>
+                {SPACES[space].label} · {ctx.clinic.name}
+              </small>
+            </div>
+          </section>
+
+          <section className="inicio-painel" aria-label="Atalhos">
+            <div className="inicio-painel-head">
+              <h2>Atalhos</h2>
+            </div>
+            <div className="inicio-atalhos">
+              {atalhos.map((a) => {
+                const Icon = a.icon;
+                return (
+                  <button
+                    key={a.section}
+                    type="button"
+                    className="inicio-atalho"
+                    onClick={() => navigate(adminPathFor(a.section))}
+                  >
+                    <span className="inicio-card-icone">
+                      <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                    </span>
+                    <span className="inicio-atalho-texto">
+                      <strong>{a.label}</strong>
+                      <small>{a.desc}</small>
+                    </span>
+                    <ArrowRight size={15} aria-hidden="true" className="inicio-atalho-seta" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

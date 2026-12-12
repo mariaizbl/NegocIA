@@ -2458,6 +2458,40 @@ html.sem-transicao *::after {
   font-size: var(--fs-sm);
 }
 
+/* Sala de espera agrupada por faixa de hora: 09h, 10h, 11h... */
+.ag-wait-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.ag-wait-hour {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.ag-wait-hour-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.ag-wait-hour-label {
+  font-size: var(--fs-md);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--tinta-1);
+}
+
+.ag-wait-hour-count {
+  font-size: var(--fs-xs);
+  color: var(--tinta-2);
+}
+
 .ag-waiting-strip {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(268px, 100%), 1fr));
@@ -2559,6 +2593,16 @@ html.sem-transicao *::after {
   font-weight: 700;
   padding: 2px 8px;
   border-radius: var(--raio-pilula);
+}
+
+.ag-flag.is-encaixe {
+  background-color: var(--info-suave);
+  color: var(--info);
+}
+
+.ag-wait-item.is-fit-in {
+  outline: 1px solid var(--info-suave);
+  outline-offset: -1px;
 }
 
 .ag-flag.is-ok {
