@@ -284,7 +284,6 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
 
   // Parallax discreto da faixa: camadas se movem poucos pixels com o mouse.
   function parallaxHero(e: React.MouseEvent<HTMLElement>) {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const r = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width - 0.5) * 2;
     const y = ((e.clientY - r.top) / r.height - 0.5) * 2;

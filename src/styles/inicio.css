@@ -393,12 +393,12 @@ button.inicio-card:focus-visible,
 }
 
 .inicio-mascote-corpo {
-  animation: inicio-mascote-flutua 3.2s ease-in-out infinite;
+  animation: inicio-mascote-flutua 2.6s ease-in-out infinite;
   transform-origin: 46px 52px;
 }
 
 .inicio-mascote-braco {
-  animation: inicio-mascote-acena 1.6s ease-in-out infinite;
+  animation: inicio-mascote-acena 1.3s ease-in-out infinite;
   transform-origin: 70px 52px;
 }
 
@@ -408,13 +408,13 @@ button.inicio-card:focus-visible,
 }
 
 @keyframes inicio-mascote-flutua {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-11px) rotate(1.5deg); }
 }
 
 @keyframes inicio-mascote-acena {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-16deg); }
+  0%, 100% { transform: rotate(6deg); }
+  50% { transform: rotate(-30deg); }
 }
 
 @keyframes inicio-mascote-pisca {
@@ -422,13 +422,6 @@ button.inicio-card:focus-visible,
   95% { transform: scaleY(0.12); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .inicio-mascote-corpo,
-  .inicio-mascote-braco,
-  .inicio-mascote-olhos {
-    animation: none;
-  }
-}
 
 /* Destaque: pacientes na clínica agora + marcar quem chegou */
 .inicio-destaque {
@@ -785,7 +778,7 @@ button.inicio-card:focus-visible,
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff3b0, #ffd23f 65%, #f5a623);
   box-shadow: 0 0 24px 8px rgba(255, 205, 60, 0.55);
-  animation: inicio-sol-brilha 2.4s ease-out 0.3s both;
+  animation: inicio-sol-brilha 2.8s ease-in-out 0.3s infinite;
 }
 
 .inicio-sol-raios {
@@ -799,40 +792,32 @@ button.inicio-card:focus-visible,
   );
   -webkit-mask: radial-gradient(circle, transparent 56%, #000 58%, #000 72%, transparent 74%);
   mask: radial-gradient(circle, transparent 56%, #000 58%, #000 72%, transparent 74%);
-  animation: inicio-sol-raios 2.4s ease-out 0.3s both;
+  animation: inicio-sol-raios 16s linear 0.3s infinite;
 }
 
 @keyframes inicio-sol-brilha {
-  0% {
-    transform: scale(0.6);
-    filter: brightness(1);
-  }
-  35% {
-    transform: scale(1.18);
-    filter: brightness(1.45);
-  }
-  60% {
-    transform: scale(0.96);
-    filter: brightness(1.15);
-  }
-  100% {
+  0%, 100% {
     transform: scale(1);
-    filter: brightness(1);
+    filter: brightness(1.05);
+  }
+  50% {
+    transform: scale(1.22);
+    filter: brightness(1.5);
   }
 }
 
 @keyframes inicio-sol-raios {
   0% {
-    opacity: 0;
-    transform: rotate(-24deg) scale(0.7);
+    opacity: 0.95;
+    transform: rotate(0deg) scale(1.08);
   }
-  35% {
-    opacity: 1;
-    transform: rotate(10deg) scale(1.12);
+  50% {
+    opacity: 0.65;
+    transform: rotate(180deg) scale(0.96);
   }
   100% {
-    opacity: 0.75;
-    transform: rotate(28deg) scale(1);
+    opacity: 0.95;
+    transform: rotate(360deg) scale(1.08);
   }
 }
 
@@ -855,16 +840,22 @@ button.inicio-card:focus-visible,
   box-shadow:
     -16px 6px 0 -4px #a7adc9,
     16px 6px 0 -4px #7c84ab;
+  animation: inicio-nuvem-balanca 2.6s ease-in-out infinite;
+}
+
+@keyframes inicio-nuvem-balanca {
+  0%, 100% { transform: translateX(0) translateY(0); }
+  50% { transform: translateX(5px) translateY(-3px); }
 }
 
 .inicio-gota {
   position: absolute;
   top: 30px;
-  width: 2px;
-  height: 11px;
+  width: 3px;
+  height: 16px;
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(90, 140, 255, 0), #4a7dff);
-  animation: inicio-gota-cai 0.85s linear infinite;
+  animation: inicio-gota-cai 0.7s linear infinite;
 }
 
 @keyframes inicio-gota-cai {
@@ -876,7 +867,7 @@ button.inicio-card:focus-visible,
     opacity: 1;
   }
   100% {
-    transform: translateY(34px) rotate(12deg);
+    transform: translateY(46px) rotate(12deg);
     opacity: 0;
   }
 }
@@ -914,16 +905,6 @@ button.inicio-card:focus-visible,
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .inicio-hero-fundo,
-  .inicio-hero-texto,
-  .inicio-hero-arte,
-  .inicio-sol-centro,
-  .inicio-sol-raios,
-  .inicio-gota {
-    animation: none;
-  }
-}
 
 /* Bichinhos pequenos embaixo do numero de pacientes na clinica */
 .inicio-destaque-esquerda { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
@@ -945,9 +926,6 @@ button.inicio-card:focus-visible,
 }
 .inicio-resumo-fila { margin: 0; color: var(--tinta-3); font-size: var(--fs-sm); line-height: 1.45; }
 .inicio-resumo-fila strong { color: var(--tinta-1); }
-@media (prefers-reduced-motion: reduce) {
-  .inicio-bichinho, .inicio-bichinho-braco, .inicio-bichinho-esteto, .inicio-bichinho-prancheta { animation: none; }
-}
 
 /* ===== Animacoes refinadas: entrada das meninas, personagens, vidro ===== */
 
@@ -1054,19 +1032,19 @@ button.inicio-card:focus-visible,
 .inicio-bichinho.is-coelho { animation: inicio-coelho-pula 2.7s cubic-bezier(0.45, 0, 0.3, 1) 0.4s infinite; }
 .inicio-bichinho.is-passaro { animation: inicio-passaro-pula 2.2s cubic-bezier(0.45, 0, 0.3, 1) 0.85s infinite; }
 @keyframes inicio-gato-balanca {
-  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
-  50% { transform: translateY(-3px) rotate(1.4deg); }
+  0%, 100% { transform: translateY(0) rotate(-2.5deg); }
+  50% { transform: translateY(-8px) rotate(2.5deg); }
 }
 @keyframes inicio-coelho-pula {
   0%, 100% { transform: translateY(0) scale(1, 1); }
-  30% { transform: translateY(1px) scale(1.03, 0.96); }
-  55% { transform: translateY(-7px) scale(0.98, 1.03); }
-  75% { transform: translateY(0) scale(1.02, 0.97); }
+  30% { transform: translateY(2px) scale(1.05, 0.93); }
+  55% { transform: translateY(-15px) scale(0.96, 1.05); }
+  75% { transform: translateY(0) scale(1.04, 0.95); }
 }
 @keyframes inicio-passaro-pula {
   0%, 100% { transform: translateY(0) rotate(0deg); }
-  35% { transform: translateY(-8px) rotate(-2.5deg); }
-  60% { transform: translateY(-2px) rotate(2deg); }
+  35% { transform: translateY(-16px) rotate(-5deg); }
+  60% { transform: translateY(-4px) rotate(4deg); }
 }
 .inicio-bichinho-olhos { transform-box: fill-box; transform-origin: center; }
 .inicio-bichinho-olhos.is-gato { animation: inicio-mascote-pisca 4.6s ease-in-out infinite; }
@@ -1077,27 +1055,21 @@ button.inicio-card:focus-visible,
 .inicio-bichinho-orelha.is-direita { animation: inicio-orelha-mexe 3.4s cubic-bezier(0.45, 0, 0.3, 1) 0.22s infinite reverse; }
 @keyframes inicio-orelha-mexe {
   0%, 100% { transform: rotate(0deg); }
-  18% { transform: rotate(-6deg); }
-  36% { transform: rotate(3deg); }
+  18% { transform: rotate(-12deg); }
+  36% { transform: rotate(6deg); }
   54% { transform: rotate(0deg); }
 }
-.inicio-bichinho-braco { animation-duration: 1.9s; }
-.inicio-bichinho-esteto { animation-duration: 2.3s; }
+.inicio-bichinho-braco { animation-duration: 1.4s; }
+.inicio-bichinho-esteto { animation-duration: 1.8s; }
 .inicio-bichinho-prancheta { animation-duration: 2.9s; }
 .inicio-bichinho-asa { transform-box: fill-box; transform-origin: right top; animation: inicio-asa-bate 2.2s cubic-bezier(0.45, 0, 0.3, 1) 0.85s infinite; }
 @keyframes inicio-asa-bate {
   0%, 100% { transform: rotate(0deg); }
-  35% { transform: rotate(-24deg); }
-  60% { transform: rotate(6deg); }
+  35% { transform: rotate(-38deg); }
+  60% { transform: rotate(10deg); }
 }
 .inicio-bichinho-topete { transform-box: fill-box; transform-origin: left bottom; animation: inicio-orelha-mexe 2.2s ease-in-out 0.85s infinite; }
 
-@media (prefers-reduced-motion: reduce) {
-  .inicio-hero-camada, .inicio-hero-orbe { transition: none; transform: none; }
-  .inicio-hero-fundo, .inicio-hero-orbe, .inicio-bichinhos-blob,
-  .inicio-bichinho, .inicio-bichinho-olhos, .inicio-bichinho-orelha,
-  .inicio-bichinho-asa, .inicio-bichinho-topete { animation: none; }
-}
 
 /* Fundo por funcao: cena SVG entra deslizando igual as meninas */
 .inicio-hero-cena {
@@ -1112,14 +1084,13 @@ button.inicio-card:focus-visible,
 @media (max-width: 700px) {
   .inicio-hero-cena { width: 88%; opacity: 0.55; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .inicio-hero-cena { animation: none; }
-}
 
 /* A personagem entra andando pela direita; o cenario fica parado */
 .inicio-hero-fundo { animation: none; }
 .inicio-hero-fundo.inicio-hero-pessoa {
-  animation: inicio-pessoa-entra 2s linear 0.3s both;
+  animation:
+    inicio-pessoa-entra 2s linear 0.3s both,
+    inicio-pessoa-flutua 3.6s ease-in-out 2.3s infinite;
   transform-origin: 75% 100%;
 }
 @keyframes inicio-pessoa-entra {
@@ -1134,6 +1105,13 @@ button.inicio-card:focus-visible,
   100% { transform: translate(0, 0) rotate(0deg); }
 }
 [data-theme="dark"] .inicio-hero-fundo.inicio-hero-pessoa { opacity: 0.85; }
-@media (prefers-reduced-motion: reduce) {
-  .inicio-hero-fundo.inicio-hero-pessoa { animation: none; }
+
+@keyframes inicio-pessoa-flutua {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(0, -10px) rotate(0.5deg); }
 }
+
+/* Decisao da Maria: as animacoes da tela inicial mexem sempre, mesmo quando
+   o Windows pede menos movimento. Por isso nao ha bloco de
+   prefers-reduced-motion neste arquivo, e a regra global em admin.css
+   isenta .inicio-page. */
