@@ -509,6 +509,20 @@
   color: var(--ok);
 }
 
+/* Selo de preferencial no telão: sem mostrar o motivo. */
+.tv-pill.is-preferencial {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: rgba(150, 117, 255, 0.55);
+  background: rgba(150, 117, 255, 0.16);
+  color: #c4b0ff;
+}
+
+.tv-page.tv-light .tv-pill.is-preferencial {
+  color: var(--info);
+}
+
 .tv-page.tv-light .tv-pill {
   border-color: var(--linha);
   color: var(--tinta-2);

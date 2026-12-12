@@ -312,10 +312,10 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
         text: res.message || "Horário reagendado e confirmado automaticamente na agenda.",
       });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.code === "SLOT_CONFLICT") {
         setFeedback({
           tone: "warn",
-          text: "Outro paciente acabou de reservar este horário. Atualizamos os horários livres abaixo.",
+          text: `${err.message} Atualizamos os horários livres abaixo.`,
         });
         void loadAvailableSlots(windowStart, data);
       } else {
@@ -472,6 +472,18 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
   const isConfirmed = ["confirmed", "waiting", "called", "in_progress", "completed"].includes(
     appointment.status,
   );
+  const isExpiredDeposit = isCancelled && appointment.depositStatus === "expired";
+  const inCare = ["waiting", "called", "in_progress"].includes(appointment.status);
+  const hoursUntil = (new Date(appointment.startsAt).getTime() - Date.now()) / 3600_000;
+  // Mesma trava do servidor: remarcar/cancelar pelo link só antes de chegar
+  // na clínica e com pelo menos 12h de antecedência.
+  const canChange =
+    ["scheduled", "confirmed"].includes(appointment.status) && hoursUntil >= 12;
+  const changeBlockedText = inCare
+    ? "Você já está na clínica ou em atendimento, então não dá para remarcar ou cancelar por este link. Fale com a recepção."
+    : ["scheduled", "confirmed"].includes(appointment.status) && hoursUntil < 12
+      ? "Faltam menos de 12 horas para a consulta, então não dá para remarcar ou cancelar por este link. Fale com a clínica pelo WhatsApp para resolver."
+      : "";
   const canMoveNextWindow = addDaysStr(windowStart, 10) <= addDaysStr(getTodayStr(), 28);
   const canMovePrevWindow = windowStart > getTodayStr();
 
@@ -514,9 +526,11 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
             <p className="cl-pt-eyebrow">Confirmação self-service</p>
             <h1 className="cl-pt-title">Olá, {firstName}.</h1>
             <p className="cl-pt-sub">
-              {isCancelled
-                ? "Esta consulta está cancelada. Você pode agendar um novo horário direto no site da clínica."
-                : "Confirme sua presença em 1 clique ou troque de horário sem esperar atendimento na recepção."}
+              {isExpiredDeposit
+                ? "Sua reserva expirou porque o sinal não foi pago em 30 minutos e o horário foi liberado. Você pode agendar de novo direto no site da clínica."
+                : isCancelled
+                  ? "Esta consulta está cancelada. Você pode agendar um novo horário direto no site da clínica."
+                  : "Confirme sua presença em 1 clique ou troque de horário sem esperar atendimento na recepção."}
             </p>
           </div>
           <span className={`cl-pt-status cl-pt-status--${st.tone}`}>
@@ -643,7 +657,17 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
                 </div>
               </div>
 
-              {!isFinalized && (
+              {changeBlockedText && (
+                <>
+                  <hr className="cl-pt-divider" />
+                  <div className="cl-pt-banner cl-pt-banner--warn">
+                    <AlertCircle size={18} style={{ flex: "none", marginTop: 2 }} />
+                    <span>{changeBlockedText}</span>
+                  </div>
+                </>
+              )}
+
+              {["scheduled", "confirmed"].includes(appointment.status) && (
                 <>
                   <hr className="cl-pt-divider" />
                   <div className="cl-pt-actions">
@@ -674,15 +698,17 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
                       </div>
                     )}
 
-                    <button
-                      type="button"
-                      className="cl-sec"
-                      disabled={Boolean(actionBusy)}
-                      onClick={openReschedule}
-                    >
-                      <CalendarClock size={18} />
-                      <span>{reschedOpen ? "Fechar horários" : "Reagendar horário"}</span>
-                    </button>
+                    {canChange && (
+                      <button
+                        type="button"
+                        className="cl-sec"
+                        disabled={Boolean(actionBusy)}
+                        onClick={openReschedule}
+                      >
+                        <CalendarClock size={18} />
+                        <span>{reschedOpen ? "Fechar horários" : "Reagendar horário"}</span>
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -700,7 +726,7 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
                 </div>
               )}
 
-              {reschedOpen && !isFinalized && (
+              {reschedOpen && canChange && (
                 <div className="cl-pt-resched" aria-label="Escolher novo horário">
                   <div
                     style={{
@@ -855,7 +881,7 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
                 </div>
               )}
 
-              {!isFinalized && (
+              {canChange && (
                 <div style={{ paddingTop: 4 }}>
                   {!cancelOpen ? (
                     <button
@@ -871,6 +897,17 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
                     </button>
                   ) : (
                     <div className="cl-pt-resched">
+                      {appointment.depositCents > 0 &&
+                        ["paid", "reported"].includes(appointment.depositStatus) && (
+                          <div className="cl-pt-banner cl-pt-banner--warn">
+                            <AlertCircle size={18} style={{ flex: "none", marginTop: 2 }} />
+                            <span>
+                              {appointment.depositStatus === "paid"
+                                ? `Você já pagou o sinal de ${formatCurrency(appointment.depositCents)}. Ao cancelar, a recepção vai falar com você para decidir a devolução do valor ou deixar como crédito para a próxima consulta.`
+                                : `Você avisou o pagamento do sinal de ${formatCurrency(appointment.depositCents)}. Ao cancelar, a recepção vai conferir e falar com você sobre devolução ou crédito.`}
+                            </span>
+                          </div>
+                        )}
                       <div className="cl-pt-field">
                         <label htmlFor="cancel-reason" className="cl-pt-label">
                           Motivo do cancelamento (opcional)
@@ -966,6 +1003,29 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
                         "O sinal garante sua vaga exclusiva na agenda e é 100% abatido no valor total no dia da consulta."}
                     </p>
 
+                    {appointment.depositStatus === "pending" && appointment.depositExpiresAt && (
+                      <div className="cl-pt-banner cl-pt-banner--warn">
+                        <Clock size={18} style={{ flex: "none", marginTop: 2 }} />
+                        <span>
+                          Pague o sinal até às {formatTimeBr(appointment.depositExpiresAt)} (30
+                          minutos da reserva) para garantir o horário. Depois desse prazo a
+                          reserva expira e o horário é liberado. Se já pagou, toque em “Já paguei
+                          o Pix” aqui embaixo.
+                        </span>
+                      </div>
+                    )}
+
+                    {appointment.aguardandoConfirmacaoClinica && (
+                      <div className="cl-pt-banner cl-pt-banner--warn">
+                        <AlertCircle size={18} style={{ flex: "none", marginTop: 2 }} />
+                        <span>
+                          A clínica pede um sinal, mas ainda não cadastrou a chave Pix neste site.
+                          Seu horário está reservado, aguardando a confirmação da clínica pelo
+                          WhatsApp. Não pague nada por outro link.
+                        </span>
+                      </div>
+                    )}
+
                     {pix?.qrDataUrl && (
                       <div className="cl-pt-qr-frame">
                         <img src={pix.qrDataUrl} alt="QR Code Pix para pagamento do sinal" width={184} height={184} />
@@ -996,7 +1056,7 @@ export const ConfirmPage: React.FC<ConfirmPageProps> = ({ token }) => {
                           Recebemos seu aviso de pagamento. A recepção confirmará a baixa em breve.
                         </span>
                       </div>
-                    ) : (
+                    ) : appointment.aguardandoConfirmacaoClinica ? null : (
                       <button
                         type="button"
                         className="cl-sec"

@@ -21,6 +21,12 @@ export interface DocNote {
   sigtapLabel?: string;
   prescription?: Array<{ drug?: string; medication?: string; dosage: string; instructions: string }>;
   bodyMarks?: BodyMark[];
+  /** Horários reais da fila (chegada na recepção, início e fim do atendimento). Sem eles, o atestado nasce com os campos vazios — nunca com horário inventado. */
+  arrivedAt?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  /** Evolução ainda não salva no prontuário (rascunho da tela de atendimento). */
+  draft?: boolean;
 }
 
 export interface DocClinic {
@@ -87,10 +93,17 @@ export const DocumentoClinico: React.FC<{
   const atendido = useMemo(() => new Date(note.createdAt), [note.createdAt]);
   const idade = idadeDe(patient.birthDate);
 
-  // Atestado
+  // Atestado: só horário real da fila (chegada registrada na recepção e fim do
+  // atendimento). Sem registro, os campos nascem vazios para preencher à mão —
+  // nada de "hora de salvar + 1h" fingindo ser o horário do paciente.
+  const horaReal = (iso?: string | null) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : horaDe(d);
+  };
   const [tipo, setTipo] = useState<TipoAtestado>("comparecimento");
-  const [chegada, setChegada] = useState(() => horaDe(atendido));
-  const [saida, setSaida] = useState(() => horaDe(new Date(atendido.getTime() + 60 * 60_000)));
+  const [chegada, setChegada] = useState(() => horaReal(note.arrivedAt));
+  const [saida, setSaida] = useState(() => horaReal(note.finishedAt));
   const [dias, setDias] = useState(1);
   const [inicio, setInicio] = useState(() => isoDia(atendido));
   const [comCid, setComCid] = useState(false);
@@ -100,8 +113,9 @@ export const DocumentoClinico: React.FC<{
   const [prioridade, setPrioridade] = useState<"Eletiva" | "Prioritária" | "Urgente">("Eletiva");
   const [motivo, setMotivo] = useState(() => note.assessment || "");
   const [resumo, setResumo] = useState(() => [note.subjective, note.objective].filter(Boolean).join("\n\n"));
-  // Receita
-  const [prescricaoLivre, setPrescricaoLivre] = useState(() => ((note.prescription || []).length ? "" : note.plan || ""));
+  // Receita: sem prescrição registrada, o campo nasce vazio. A conduta (plano)
+  // nunca vira receita sozinha — quem prescreve escreve aqui.
+  const [prescricaoLivre, setPrescricaoLivre] = useState("");
   // Todos
   const [obs, setObs] = useState("");
 
@@ -110,11 +124,22 @@ export const DocumentoClinico: React.FC<{
   const fimData = somaDias(inicioData, Math.max(1, dias) - 1);
   const cpf = patient.cpf ? `, CPF ${patient.cpf},` : "";
 
+  // Trecho de horário só com o que foi registrado/preenchido; sem horário, a
+  // declaração fica só com o dia (e a lateral avisa para preencher).
+  const trechoHorario =
+    chegada && saida
+      ? `, das ${chegada} às ${saida}`
+      : chegada
+        ? `, a partir das ${chegada}`
+        : saida
+          ? `, até às ${saida}`
+          : "";
+
   const textoAtestado = (() => {
     if (tipo === "comparecimento")
-      return `Declaro, para os devidos fins, que ${patient.name}${cpf} esteve em atendimento neste serviço no dia ${dataCurta(atendido)}, das ${chegada} às ${saida}.`;
+      return `Declaro, para os devidos fins, que ${patient.name}${cpf} esteve em atendimento neste serviço no dia ${dataCurta(atendido)}${trechoHorario}.`;
     if (tipo === "acompanhante")
-      return `Declaro, para os devidos fins, que ${acompanhante.trim() || "________________________"} esteve neste serviço no dia ${dataCurta(atendido)}, das ${chegada} às ${saida}, acompanhando ${patient.name}${cpf ? cpf.replace(/,$/, "") : ""} em atendimento.`;
+      return `Declaro, para os devidos fins, que ${acompanhante.trim() || "________________________"} esteve neste serviço no dia ${dataCurta(atendido)}${trechoHorario}, acompanhando ${patient.name}${cpf ? cpf.replace(/,$/, "") : ""} em atendimento.`;
     const n = Math.max(1, dias);
     return `Atesto, para os devidos fins, que ${patient.name}${cpf} esteve sob meus cuidados profissionais no dia ${dataCurta(atendido)} e necessita de ${n} (${porExtenso(n)}) dia${n > 1 ? "s" : ""} de afastamento de suas atividades, ${n > 1 ? `de ${dataCurta(inicioData)} a ${dataCurta(fimData)}` : `no dia ${dataCurta(inicioData)}`}.`;
   })();
@@ -127,12 +152,28 @@ export const DocumentoClinico: React.FC<{
   const assinatura = [note.professionalRole, note.professionalRegistry].filter(Boolean).join(" · ");
   const local = clinic?.city ? `${clinic.city}${clinic.state ? `/${clinic.state}` : ""}, ${dataLonga(new Date())}.` : `${dataLonga(new Date())}.`;
 
+  // Guia sem destino e receita sem prescrição não imprimem: documento genérico
+  // ou com a conduta no lugar da receita é pior que pedir o preenchimento.
+  const avisoImpressao =
+    kind === "guia" && !destino.trim()
+      ? "Informe para onde encaminhar — a guia não imprime sem destino."
+      : kind === "receita" && rx.length === 0 && !prescricaoLivre.trim()
+        ? "Escreva a prescrição para imprimir. A conduta da evolução não é usada como receita."
+        : "";
+  const podeImprimir = !avisoImpressao;
+
   return (
     <div className="print-a4-overlay dc-overlay">
       <div className="print-a4-toolbar dc-toolbar no-print">
         <strong>{TITULO[kind]} · {patient.name}</strong>
         <div className="dc-toolbar-btns">
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={!podeImprimir}
+            title={avisoImpressao || undefined}
+            onClick={() => window.print()}
+          >
             <Printer size={14} /> Imprimir ou salvar PDF
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Fechar">
@@ -143,6 +184,16 @@ export const DocumentoClinico: React.FC<{
 
       <div className="dc-wrap">
         <aside className="dc-side no-print" aria-label="Ajustes do documento">
+          {note.draft && (
+            <p className="dc-hint" role="note">
+              Documento feito da evolução ainda não salva. Registre a evolução para ela ficar no prontuário.
+            </p>
+          )}
+          {avisoImpressao && (
+            <p className="dc-hint" role="alert">
+              {avisoImpressao}
+            </p>
+          )}
           {kind === "atestado" && (
             <>
               <span className="dc-label">Tipo</span>
@@ -160,16 +211,23 @@ export const DocumentoClinico: React.FC<{
                 ))}
               </div>
               {tipo !== "afastamento" ? (
-                <div className="dc-row">
-                  <label>
-                    <span className="dc-label">Chegou</span>
-                    <input className="input" type="time" value={chegada} onChange={(e) => setChegada(e.target.value)} />
-                  </label>
-                  <label>
-                    <span className="dc-label">Saiu</span>
-                    <input className="input" type="time" value={saida} onChange={(e) => setSaida(e.target.value)} />
-                  </label>
-                </div>
+                <>
+                  <div className="dc-row">
+                    <label>
+                      <span className="dc-label">Chegou</span>
+                      <input className="input" type="time" value={chegada} onChange={(e) => setChegada(e.target.value)} />
+                    </label>
+                    <label>
+                      <span className="dc-label">Saiu</span>
+                      <input className="input" type="time" value={saida} onChange={(e) => setSaida(e.target.value)} />
+                    </label>
+                  </div>
+                  <p className="dc-hint">
+                    {note.arrivedAt || note.finishedAt
+                      ? "Horários vindos do registro da fila. Confira antes de imprimir."
+                      : "A fila não registrou chegada/saída deste atendimento. Preencha os horários reais — sem preencher, a declaração sai só com o dia."}
+                  </p>
+                </>
               ) : (
                 <div className="dc-row">
                   <label>
@@ -226,10 +284,15 @@ export const DocumentoClinico: React.FC<{
           )}
 
           {kind === "receita" && rx.length === 0 && (
-            <label>
-              <span className="dc-label">Prescrição</span>
-              <textarea className="input" rows={8} value={prescricaoLivre} onChange={(e) => setPrescricaoLivre(e.target.value)} placeholder={"1. Remédio 500 mg — 1 comprimido de 8 em 8 horas por 5 dias"} />
-            </label>
+            <>
+              <label>
+                <span className="dc-label">Prescrição</span>
+                <textarea className="input" rows={8} value={prescricaoLivre} onChange={(e) => setPrescricaoLivre(e.target.value)} placeholder={"1. Remédio 500 mg — 1 comprimido de 8 em 8 horas por 5 dias"} />
+              </label>
+              <p className="dc-hint">
+                Esta evolução não tem prescrição registrada, então o campo começa vazio: a conduta não vira receita sozinha.
+              </p>
+            </>
           )}
 
           <label>
@@ -315,7 +378,7 @@ export const DocumentoClinico: React.FC<{
                     ))}
                   </ol>
                 ) : (
-                  <p className="dc-texto dc-pre">{prescricaoLivre || "—"}</p>
+                  <p className="dc-texto dc-pre">{prescricaoLivre.trim() || "________________________"}</p>
                 )}
               </>
             )}
@@ -323,7 +386,7 @@ export const DocumentoClinico: React.FC<{
             {kind === "guia" && (
               <>
                 <p className="dc-texto">
-                  Encaminho {patient.name} para {destino.trim() ? <strong>{destino.trim()}</strong> : "avaliação especializada"}, com prioridade{" "}
+                  Encaminho {patient.name} para {destino.trim() ? <strong>{destino.trim()}</strong> : "________________________"}, com prioridade{" "}
                   <strong>{prioridade.toLowerCase()}</strong>.
                 </p>
                 {motivo.trim() && (

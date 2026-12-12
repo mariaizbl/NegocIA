@@ -16,11 +16,11 @@ import { audit } from "./security.mjs";
 import { generatePixQr, makePixTxid } from "./pix.mjs";
 import { addDaysToDateStr, getSaoPauloTodayDateStr, toSaoPauloIso } from "./routes-public.mjs";
 import { preferentialInfo } from "./preferencial.mjs";
+import { compararFila, recusaChegouOuChamar } from "./fila-ordem.mjs";
 
 export const RISKS = ["", "azul", "verde", "amarelo", "vermelho"];
-const RISK_ORDER = { vermelho: 0, amarelo: 1, verde: 2, azul: 3, "": 4 };
 const EXAM_STATUSES = ["pedido", "chegou", "avaliado", "entregue"];
-const TASK_KINDS = new Set(["agendar_retorno", "cobrar", "encaminhamento", "exame_entregar", "exame_retorno"]);
+const TASK_KINDS = new Set(["agendar_retorno", "cobrar", "encaminhamento", "exame_entregar", "exame_retorno", "sinal_devolucao"]);
 const ALLOWED_FILE = {
   "application/pdf": ".pdf",
   "image/jpeg": ".jpg",
@@ -250,10 +250,47 @@ export function tvChaveDe(db, clinicId) {
   return db.prepare("SELECT tv_token FROM clinics WHERE id = ?").get(clinicId).tv_token;
 }
 
+/**
+ * Senha da TV estável: o número fica gravado no agendamento (tv_ticket) e não
+ * muda quando alguém cancela, falta ou é atendido. Quem ainda não tem senha
+ * no dia recebe o próximo número livre, na ordem de horário/criação. Se o
+ * agendamento foi remarcado para outro dia, a senha antiga é descartada e ele
+ * entra na numeração do novo dia. Cancelados continuam ocupando o número
+ * deles — é isso que impede os outros de serem renumerados.
+ */
+export function garantirSenhasTv(db, clinicId, dateStr) {
+  ensureFilaTables(db);
+  const rows = db
+    .prepare(
+      `SELECT id, tv_ticket, tv_ticket_day FROM appointments
+       WHERE clinic_id = ? AND kind != 'block' AND substr(starts_at, 1, 10) = ?
+       ORDER BY starts_at ASC, created_at ASC, id ASC`,
+    )
+    .all(clinicId, dateStr);
+  const limpar = db.prepare("UPDATE appointments SET tv_ticket = NULL, tv_ticket_day = NULL WHERE id = ?");
+  let maior = 0;
+  for (const r of rows) {
+    if (r.tv_ticket != null && r.tv_ticket_day === dateStr) maior = Math.max(maior, Number(r.tv_ticket) || 0);
+    else if (r.tv_ticket != null) limpar.run(r.id);
+  }
+  const gravar = db.prepare("UPDATE appointments SET tv_ticket = ?, tv_ticket_day = ? WHERE id = ?");
+  for (const r of rows) {
+    if (r.tv_ticket != null && r.tv_ticket_day === dateStr) continue;
+    maior += 1;
+    gravar.run(maior, dateStr, r.id);
+  }
+}
+
 export function ensureFilaTables(db) {
   if (!db.prepare("PRAGMA table_info(clinics)").all().some((c) => c.name === "tv_token")) {
     db.exec("ALTER TABLE clinics ADD COLUMN tv_token TEXT DEFAULT NULL");
   }
+  const apptCols = db.prepare("PRAGMA table_info(appointments)").all().map((c) => c.name);
+  if (!apptCols.includes("tv_ticket")) db.exec("ALTER TABLE appointments ADD COLUMN tv_ticket INTEGER DEFAULT NULL");
+  if (!apptCols.includes("tv_ticket_day")) db.exec("ALTER TABLE appointments ADD COLUMN tv_ticket_day TEXT DEFAULT NULL");
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_tv_ticket ON appointments(clinic_id, tv_ticket_day, tv_ticket) WHERE tv_ticket IS NOT NULL",
+  );
   // Paciente arquivado (pediu para sair): some das listas, o prontuário fica guardado.
   if (!db.prepare("PRAGMA table_info(patients)").all().some((c) => c.name === "archived_at")) {
     db.exec("ALTER TABLE patients ADD COLUMN archived_at TEXT DEFAULT NULL");
@@ -349,14 +386,22 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
       .all(req.clinic.id, date);
     if (req.query.mine === "1" && req.professionalId) rows = rows.filter((r) => r.professional_id === req.professionalId);
     const items = rows.map((r) => formatFila(r, req));
-    // Quem esta na clinica vem primeiro, por risco e depois por chegada (como a fila do PEC).
+    // Quem está na clínica vem primeiro, na ordem única da fila (risco,
+    // preferencial, horário, chegada — ver fila-ordem.mjs), a mesma da
+    // Agenda Blindada, da tela inicial e da TV. Quem ainda não chegou fica
+    // em ordem de horário.
     const live = new Set(["waiting", "called", "in_progress"]);
     items.sort((a, b) => {
       const la = live.has(a.status) ? 0 : 1;
       const lb = live.has(b.status) ? 0 : 1;
       if (la !== lb) return la - lb;
-      if (la === 0 && RISK_ORDER[a.risk] !== RISK_ORDER[b.risk]) return RISK_ORDER[a.risk] - RISK_ORDER[b.risk];
-      return String(a.arrivedAt || a.startsAt).localeCompare(String(b.arrivedAt || b.startsAt));
+      if (la === 0) {
+        return compararFila(
+          { id: a.id, risk: a.risk, preferential: a.patient?.preferential, startsAt: a.startsAt, arrivedAt: a.arrivedAt },
+          { id: b.id, risk: b.risk, preferential: b.patient?.preferential, startsAt: b.startsAt, arrivedAt: b.arrivedAt },
+        );
+      }
+      return String(a.startsAt).localeCompare(String(b.startsAt)) || String(a.id).localeCompare(String(b.id));
     });
     const clinicRow = db.prepare("SELECT escuta_inicial FROM clinics WHERE id = ?").get(req.clinic.id);
     return res.json({
@@ -430,6 +475,8 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
       ts,
       ts,
     );
+    // Encaixe/demanda espontânea também tem senha da TV desde que entra na fila.
+    garantirSenhasTv(db, req.clinic.id, toSaoPauloIso(now).slice(0, 10));
     return res.status(201).json({ item: formatFila(filaRow(id), req) });
   });
 
@@ -516,6 +563,9 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
     if (!hasAccess(req, "recepcao", "enfermagem", "profissional")) return deny(res);
     const a = getAppt(req);
     if (!a) return res.status(404).json({ error: "Atendimento não encontrado.", code: "NOT_FOUND" });
+    // Tela velha não ressuscita atendimento encerrado nem apaga a chegada original.
+    const recusa = recusaChegouOuChamar(a.status, "chamar na TV");
+    if (recusa) return res.status(409).json({ error: recusa, code: "ALREADY_CLOSED" });
     if (!["waiting", "called", "confirmed", "scheduled"].includes(a.status)) {
       return res.status(409).json({ error: "Este paciente não está aguardando.", code: "INVALID_STATE" });
     }
@@ -535,6 +585,7 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
     }
     const ts = nowIso();
     db.prepare("UPDATE appointments SET status = 'called', called_at = ?, called_room = ?, checked_in_at = COALESCE(checked_in_at, ?), updated_at = ? WHERE id = ?").run(ts, room, ts, ts, a.id);
+    garantirSenhasTv(db, req.clinic.id, String(a.starts_at || "").slice(0, 10));
     audit(db, req, "fila.chamar_tv", { meta: { appointmentId: a.id, room } });
     return res.json({ item: formatFila(filaRow(a.id), req) });
   });
@@ -574,9 +625,20 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
     if (tipo === "encaminhar") {
       addTask(req.clinic.id, { ...base, kind: "encaminhamento", title: `Encaminhamento: ${encaminhamento}`, detail: recado, dueDate: today });
     }
-    const paid = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS v FROM transactions WHERE appointment_id = ? AND type = 'income' AND status = 'paid'").get(a.id).v;
-    const depositPaid = a.deposit_status === "paid" ? a.deposit_cents : 0;
-    const due = Math.max(0, (a.price_cents || 0) - paid - depositPaid);
+    // O sinal pago já é uma transação 'sinal_pix' paga, então ele já está dentro
+    // de `paid` (é assim que a tela da fila calcula o que falta). Abater o sinal
+    // de novo aqui cobrava a menos. Só entra crédito extra se o sinal foi marcado
+    // pago sem transação correspondente (ex.: confirmação via API sem lançamento).
+    const paidRow = db
+      .prepare(`
+        SELECT COALESCE(SUM(amount_cents), 0) AS v,
+               COALESCE(SUM(CASE WHEN category = 'sinal_pix' THEN amount_cents ELSE 0 END), 0) AS sinal
+        FROM transactions WHERE appointment_id = ? AND type = 'income' AND status = 'paid'
+      `)
+      .get(a.id);
+    const depositPaid = a.deposit_status === "paid" ? a.deposit_cents || 0 : 0;
+    const credito = paidRow.v + Math.max(0, depositPaid - paidRow.sinal);
+    const due = Math.max(0, (a.price_cents || 0) - credito);
     if (due > 0 && body.cobrar !== false) {
       addTask(req.clinic.id, { ...base, kind: "cobrar", title: "Receber pela consulta", detail: tipo === "liberar" ? recado : "", dueDate: today, amountCents: due });
     }

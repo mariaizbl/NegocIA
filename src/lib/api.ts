@@ -264,7 +264,7 @@ export interface FilaResponse {
 
 export interface TarefaRecepcao {
   id: string;
-  kind: "agendar_retorno" | "cobrar" | "encaminhamento" | "exame_entregar" | "exame_retorno";
+  kind: "agendar_retorno" | "cobrar" | "encaminhamento" | "exame_entregar" | "exame_retorno" | "sinal_devolucao";
   title: string;
   detail: string;
   dueDate: string | null;
@@ -440,6 +440,8 @@ export interface PublicBookInput {
   patientEmail?: string;
   cpf?: string;
   birthDate?: string;
+  /** Precisa de atendimento preferencial? Só sim/não, sem motivo. */
+  preferential?: boolean;
   chiefComplaint?: string;
   utmSource?: string;
   utmCampaign?: string;
@@ -457,6 +459,10 @@ export interface PublicBookAppointment {
   priceCents: number;
   depositCents: number;
   depositStatus: string;
+  /** Prazo para pagar o sinal antes de a reserva expirar (null = sem prazo). */
+  depositExpiresAt?: string | null;
+  /** Clínica pede sinal mas não tem chave Pix: horário reservado, aguardando a clínica confirmar. */
+  aguardandoConfirmacaoClinica?: boolean;
   confirmToken: string;
   triageToken: string;
 }
@@ -511,6 +517,8 @@ export interface PublicConfirmResponse {
     depositCents: number;
     depositStatus: string;
     depositPaidAt: string | null;
+    depositExpiresAt?: string | null;
+    aguardandoConfirmacaoClinica?: boolean;
     confirmedAt: string | null;
     triageCompletedAt: string | null;
     confirmToken: string;
@@ -567,6 +575,7 @@ export interface PublicConfirmActionResponse {
   startsAt?: string;
   endsAt?: string;
   message?: string;
+  depositRefundTask?: boolean;
 }
 
 export interface PublicTriageSavedData {
@@ -1529,6 +1538,8 @@ export interface AppointmentItem {
   checkedInAt: string | null;
   calledAt: string | null;
   calledRoom: string;
+  /** Classificação de risco da escuta inicial ("" = sem risco). Ordena a fila. */
+  risk?: Risk;
   chiefComplaint: string;
   channel: string;
   notes: string;
@@ -1692,6 +1703,19 @@ export const api = {
       }),
     changePassword: (data: { currentPassword: string; newPassword: string }) =>
       request<{ ok: boolean }>("/api/auth/password", {
+        method: "POST",
+        body: data,
+        includeClinic: false,
+      }),
+    /** Sem e-mail transacional ainda: o código de recuperação aparece no log do servidor (suporte entrega). */
+    forgotPassword: (data: { email: string }) =>
+      request<{ ok: boolean; message: string }>("/api/auth/forgot-password", {
+        method: "POST",
+        body: data,
+        includeClinic: false,
+      }),
+    resetPassword: (data: { email: string; code: string; newPassword: string }) =>
+      request<{ ok: boolean }>("/api/auth/reset-password", {
         method: "POST",
         body: data,
         includeClinic: false,
@@ -2014,7 +2038,7 @@ export const api = {
       ),
 
     /* CRM Pacientes & Prontuario */
-    listPatients: (query?: { q?: string; stage?: string; limit?: number }) =>
+    listPatients: (query?: { q?: string; search?: string; stage?: string; limit?: number }) =>
       request<Record<string, unknown>>("/api/admin/patients", { query }),
     createPatient: (body: Record<string, unknown>) =>
       request<Record<string, unknown>>("/api/admin/patients", { method: "POST", body }),

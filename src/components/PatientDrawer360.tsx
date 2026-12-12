@@ -70,6 +70,9 @@ interface PatientDetailPayload {
     id: string;
     startsAt: string;
     status: string;
+    checkedInAt?: string | null;
+    startedAt?: string | null;
+    finishedAt?: string | null;
     risk?: string;
     escuta?: import("../lib/api").Escuta;
     serviceTitle?: string;
@@ -80,6 +83,11 @@ interface PatientDetailPayload {
   notes?: Array<{
     id: string;
     createdAt: string;
+    appointmentId?: string | null;
+    arrivedAt?: string | null;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+    draft?: boolean;
     professionalName?: string;
     professionalRole?: string;
     professionalRegistry?: string;
@@ -440,12 +448,31 @@ export const PatientDrawer360: React.FC<{
     }
   };
 
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!patient) return;
-    if (!soap.subjective.trim() && !soap.objective.trim() && !soap.assessment.trim() && !soap.plan.trim() && bodyMarks.length === 0) {
-      setFeedback({ kind: "err", msg: "Preencha ao menos um campo da evolução ou marque uma região do corpo." });
-      return;
+  // Rascunho da evolução: qualquer texto/item ainda não registrado. Finalizar
+  // com rascunho aberto nunca pode descartar o que o profissional escreveu.
+  const evolucaoNaoSalva = Boolean(
+    soap.subjective.trim() ||
+      soap.objective.trim() ||
+      soap.assessment.trim() ||
+      soap.plan.trim() ||
+      bodyMarks.length > 0 ||
+      rxItems.some((r) => r.drug.trim()) ||
+      selectedCid ||
+      selectedSigtap,
+  );
+
+  const salvarEvolucao = async (): Promise<boolean> => {
+    if (!patient) return false;
+    if (
+      !soap.subjective.trim() &&
+      !soap.objective.trim() &&
+      !soap.assessment.trim() &&
+      !soap.plan.trim() &&
+      bodyMarks.length === 0 &&
+      !rxItems.some((r) => r.drug.trim())
+    ) {
+      setFeedback({ kind: "err", msg: "Preencha ao menos um campo da evolução, a prescrição ou marque uma região do corpo." });
+      return false;
     }
     try {
       const cleanRx = rxItems
@@ -453,6 +480,8 @@ export const PatientDrawer360: React.FC<{
         .map((r) => ({ medication: r.drug.trim(), dosage: r.dosage, instructions: r.instructions }));
       await api.admin.addClinicalNote(patient.id, {
         type: soap.type,
+        // Liga a evolução a esta consulta: é ela que alimenta Receita/Atestado/Guia/Relatório da barra.
+        appointmentId: atendimento?.appointmentId,
         professionalId: soap.professionalId || context?.professionals?.[0]?.id,
         subjective: soap.subjective,
         objective: soap.objective,
@@ -475,9 +504,16 @@ export const PatientDrawer360: React.FC<{
       setFeedback({ kind: "ok", msg: "Evolução registrada no prontuário." });
       await loadPatient();
       onChanged();
+      return true;
     } catch (err) {
       setFeedback({ kind: "err", msg: err instanceof Error ? err.message : "Erro ao registrar nota." });
+      return false;
     }
+  };
+
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await salvarEvolucao();
   };
 
   const handleCreateProposal = async (e: React.FormEvent) => {
@@ -526,6 +562,16 @@ export const PatientDrawer360: React.FC<{
     }
     setDesfecho((d) => ({ ...d, busy: true }));
     try {
+      // Evolução escrita e não registrada: salva antes de finalizar, senão o
+      // texto some. Se salvar falhar, não finaliza — o profissional decide.
+      if (evolucaoNaoSalva) {
+        setFeedback({ kind: "ok", msg: "Salvando a evolução que você escreveu antes de finalizar…" });
+        const salvou = await salvarEvolucao();
+        if (!salvou) {
+          setDesfecho((d) => ({ ...d, busy: false }));
+          return;
+        }
+      }
       await api.fila.finalizar(atendimento.appointmentId, {
         tipo: desfecho.tipo,
         retornoDias: desfecho.tipo === "retorno" ? Number(desfecho.retornoDias) || 30 : undefined,
@@ -546,6 +592,68 @@ export const PatientDrawer360: React.FC<{
   );
 
   const clinical = canSeeClinical(accesses) && !data?.redacted;
+
+  // Documentos da barra de finalizar: sempre a evolução DESTA consulta (ligada
+  // ao agendamento) ou a de hoje — nunca a última salva de outra consulta antiga.
+  // Com rascunho aberto, o documento sai do que está escrito na tela.
+  const consultaAtual = atendimento
+    ? (data?.appointments || []).find((a) => a.id === atendimento.appointmentId)
+    : undefined;
+  const horariosDaConsulta = {
+    arrivedAt: consultaAtual?.checkedInAt || null,
+    startedAt: consultaAtual?.startedAt || null,
+    finishedAt: consultaAtual?.finishedAt || null,
+  };
+  const ehHoje = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+  const evolucaoDaConsulta =
+    (data?.notes || []).find((n) => atendimento && n.appointmentId === atendimento.appointmentId) ||
+    (data?.notes || []).find((n) => ehHoje(n.createdAt)) ||
+    null;
+  const profissionalDoRascunho =
+    context?.professionals?.find((p) => p.id === (soap.professionalId || myProfessionalId)) ||
+    context?.professionals?.[0];
+  const notaDoDocumento: NonNullable<PatientDetailPayload["notes"]>[number] | null = evolucaoNaoSalva
+    ? {
+        id: "rascunho",
+        createdAt: new Date().toISOString(),
+        draft: true,
+        ...horariosDaConsulta,
+        professionalName: profissionalDoRascunho?.name,
+        professionalRole: profissionalDoRascunho?.role || profissionalDoRascunho?.title,
+        professionalRegistry: profissionalDoRascunho?.registry,
+        subjective: soap.subjective,
+        objective: soap.objective,
+        assessment: soap.assessment,
+        plan: soap.plan,
+        cidCode: selectedCid?.code || "",
+        cidLabel: selectedCid?.label || "",
+        sigtapCode: selectedSigtap?.code || "",
+        sigtapLabel: selectedSigtap?.label || "",
+        prescription: rxItems
+          .filter((r) => r.drug.trim())
+          .map((r) => ({ medication: r.drug.trim(), dosage: r.dosage, instructions: r.instructions })),
+        bodyMarks,
+      }
+    : evolucaoDaConsulta
+      ? { ...evolucaoDaConsulta, ...horariosDaConsulta }
+      : null;
+  // Documento de uma evolução do histórico: horários reais da consulta dela, se houver.
+  const notaComHorarios = (n: NonNullable<PatientDetailPayload["notes"]>[number]) => {
+    const appt = n.appointmentId
+      ? (data?.appointments || []).find((a) => a.id === n.appointmentId)
+      : undefined;
+    return {
+      ...n,
+      arrivedAt: appt?.checkedInAt || null,
+      startedAt: appt?.startedAt || null,
+      finishedAt: appt?.finishedAt || null,
+    };
+  };
+  const tituloDocumento = evolucaoNaoSalva
+    ? "Da evolução que você está escrevendo (ainda não salva)"
+    : evolucaoDaConsulta
+      ? "Da evolução de hoje, desta consulta"
+      : "Registre a evolução de hoje para gerar o documento";
 
   const totalPaidCents = (data?.transactions || [])
     .filter((t) => t.type === "income" && t.status === "paid")
@@ -831,6 +939,7 @@ export const PatientDrawer360: React.FC<{
                           onChange={(e) => setForm({ ...form, preferentialCondition: e.target.value })}
                         >
                           <option value="">Nenhuma (normal)</option>
+                          <option value="preferencial">Preferencial (sem motivo informado)</option>
                           <option value="tea">TEA / autismo</option>
                           <option value="deficiencia">Deficiência</option>
                           <option value="gestante">Gestante</option>
@@ -1155,28 +1264,28 @@ export const PatientDrawer360: React.FC<{
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
-                                  onClick={() => setPrintDoc({ kind: "relatorio", note: n })}
+                                  onClick={() => setPrintDoc({ kind: "relatorio", note: notaComHorarios(n) })}
                                 >
                                   <Printer size={13} /> Relatório
                                 </button>
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
-                                  onClick={() => setPrintDoc({ kind: "receita", note: n })}
+                                  onClick={() => setPrintDoc({ kind: "receita", note: notaComHorarios(n) })}
                                 >
                                   Receita
                                 </button>
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
-                                  onClick={() => setPrintDoc({ kind: "atestado", note: n })}
+                                  onClick={() => setPrintDoc({ kind: "atestado", note: notaComHorarios(n) })}
                                 >
                                   Atestado
                                 </button>
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
-                                  onClick={() => setPrintDoc({ kind: "guia", note: n })}
+                                  onClick={() => setPrintDoc({ kind: "guia", note: notaComHorarios(n) })}
                                 >
                                   Guia
                                 </button>
@@ -1402,18 +1511,31 @@ export const PatientDrawer360: React.FC<{
                   <span className="p360-atend-live" aria-hidden="true" />
                   <span className="p360-atend-text">
                     <strong>Em atendimento</strong>
-                    <span>Registre a evolução e finalize quando terminar.</span>
+                    <span>
+                      {evolucaoNaoSalva
+                        ? "Evolução escrita e ainda não salva — ela é salva ao finalizar."
+                        : "Registre a evolução e finalize quando terminar."}
+                    </span>
                   </span>
-                  {(data?.notes || []).length > 0 && (
+                  {(
+                    [
+                      ["receita", "Receita"],
+                      ["atestado", "Atestado"],
+                      ["guia", "Guia"],
+                      ["relatorio", "Relatório"],
+                    ] as Array<["receita" | "atestado" | "guia" | "relatorio", string]>
+                  ).map(([kind, label]) => (
                     <button
+                      key={kind}
                       type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setPrintDoc({ kind: "relatorio", note: (data?.notes || [])[0] })}
-                      title="Relatório da última evolução, para imprimir ou salvar em PDF"
+                      className="btn btn-secondary btn-sm"
+                      disabled={!notaDoDocumento}
+                      title={`${label} — ${tituloDocumento.toLowerCase()}`}
+                      onClick={() => notaDoDocumento && setPrintDoc({ kind, note: notaDoDocumento })}
                     >
-                      <Printer size={16} /> Relatório
+                      {kind === "relatorio" ? <Printer size={14} /> : null} {label}
                     </button>
-                  )}
+                  ))}
                   <button type="button" className="btn btn-primary" onClick={() => setDesfecho((d) => ({ ...d, open: true }))}>
                     <Check size={16} /> Finalizar atendimento
                   </button>
@@ -1424,6 +1546,16 @@ export const PatientDrawer360: React.FC<{
                     <strong>Desfecho</strong>
                     <span>O que a recepção faz depois</span>
                   </div>
+                  {evolucaoNaoSalva && (
+                    <p className="p360-desfecho-aviso" role="alert">
+                      Você escreveu a evolução e ainda não registrou. Ao finalizar, ela é salva no prontuário primeiro — nada se perde.
+                    </p>
+                  )}
+                  {feedback?.kind === "err" && (
+                    <p className="p360-feedback-err" role="alert">
+                      {feedback.msg}
+                    </p>
+                  )}
                   <div className="p360-desfecho-opts" role="radiogroup" aria-label="Desfecho do atendimento">
                     {(
                       [
@@ -1503,7 +1635,12 @@ export const PatientDrawer360: React.FC<{
                       Voltar
                     </button>
                     <button type="button" className="btn btn-primary" disabled={desfecho.busy} onClick={() => void finalizar()}>
-                      <Check size={16} /> {desfecho.busy ? "Finalizando…" : "Finalizar e avisar a recepção"}
+                      <Check size={16} />{" "}
+                      {desfecho.busy
+                        ? "Finalizando…"
+                        : evolucaoNaoSalva
+                          ? "Salvar evolução e finalizar"
+                          : "Finalizar e avisar a recepção"}
                     </button>
                   </div>
                 </div>

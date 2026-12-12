@@ -677,10 +677,48 @@ function tooMany(res, retryAfterSec, message) {
   });
 }
 
+/*
+ * Recuperação de senha sem serviço de e-mail (decisão registrada em docs/RECUPERACAO-DE-SENHA.md):
+ * - "Esqueci minha senha" gera um código curto, de uso único, válido por 30 minutos,
+ *   guardado só como hash. O código aparece no LOG DO SERVIDOR (mesmo canal do código
+ *   de instalação): quem administra a hospedagem/suporte entrega para a dona.
+ * - Nada finge enviar e-mail. Quando houver domínio + e-mail transacional, o mesmo
+ *   código passa a ir por e-mail e o log deixa de ser o canal.
+ * - A resposta é igual exista ou não a conta (não revela quem tem cadastro).
+ */
+const RESET_CODE_TTL_MS = 30 * 60 * 1000;
+const RESET_CODE_MAX_ATTEMPTS = 5;
+
+function ensurePasswordResetsTable(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      code_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    )
+  `);
+}
+
+function makeResetCode() {
+  // Sem 0/O, 1/I/L: código ditado por telefone/WhatsApp pelo suporte sem confusão.
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let raw = "";
+  for (let i = 0; i < 8; i += 1) raw += alphabet[crypto.randomInt(alphabet.length)];
+  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+const normalizeResetCode = (value) => String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
 export function createAuthRouter(db, { rateLimiter = createRateLimiter() } = {}) {
   const router = express.Router();
   const accountLimiter = createRateLimiter({ maxAttempts: LOGIN_MAX_FAILS_PER_ACCOUNT });
   const ipLimiter = createRateLimiter({ maxAttempts: LOGIN_MAX_FAILS_PER_IP });
+  const forgotLimiter = createRateLimiter({ maxAttempts: 5 });
+  const resetLimiter = createRateLimiter({ maxAttempts: 10 });
+  ensurePasswordResetsTable(db);
 
   function getAuthMeta() {
     const userCount = db.prepare("SELECT COUNT(*) AS total FROM users").get()?.total || 0;
@@ -921,6 +959,124 @@ export function createAuthRouter(db, { rateLimiter = createRateLimiter() } = {})
     // Troca de senha derruba todas as outras sessoes (ex.: celular roubado).
     db.prepare("DELETE FROM sessions WHERE user_id = ? AND id != ?").run(row.id, session.sessionId);
     audit(db, req, "auth.password_changed", { userId: row.id, status: 200 });
+    return res.json({ ok: true });
+  });
+
+  router.post("/forgot-password", (req, res) => {
+    const ip = getClientIp(req);
+    const email = String(req.body?.email || "").trim().toLowerCase().slice(0, 160);
+    if (!email) {
+      return res.status(400).json({ error: "Informe o e-mail da sua conta.", code: "MISSING_EMAIL" });
+    }
+    const gate = forgotLimiter.check(`forgot:${ip}:${email}`);
+    if (!gate.allowed) return tooMany(res, gate.retryAfterSec, "Muitos pedidos de código. Espere alguns minutos e tente de novo.");
+    forgotLimiter.hit(`forgot:${ip}:${email}`);
+
+    const userRow = db
+      .prepare("SELECT * FROM users WHERE lower(email) = ? AND active = 1 LIMIT 1")
+      .get(email);
+    // Conta demo nunca entra aqui: ela não tem senha "de verdade" para recuperar.
+    const isDemoAccount =
+      email === DEMO_EMAIL || Object.values(DEMO_TEAM).some((p) => p.email === email);
+
+    if (userRow && !isDemoAccount) {
+      const code = makeResetCode();
+      const now = new Date();
+      // Um código vivo por conta: pedir outro invalida o anterior.
+      db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userRow.id);
+      db.prepare(`
+        INSERT INTO password_resets (id, user_id, code_hash, expires_at, attempts, created_at)
+        VALUES (?, ?, ?, ?, 0, ?)
+      `).run(
+        makeId("rst"),
+        userRow.id,
+        hashSecret(normalizeResetCode(code)),
+        new Date(now.getTime() + RESET_CODE_TTL_MS).toISOString(),
+        now.toISOString(),
+      );
+      // Canal de entrega enquanto não há e-mail transacional: o log do servidor,
+      // o mesmo lugar do código de instalação. Só quem administra a hospedagem vê.
+      console.log(
+        `\n[negocia] Código de recuperação de senha para ${email}: ${code} (válido por 30 minutos, uso único)\n` +
+          "        Entregue esse código para a pessoa dona da conta. Ela digita em \"Esqueci minha senha\" no login.\n",
+      );
+      audit(db, req, "auth.password_reset_requested", { userId: userRow.id, status: 200 });
+    } else {
+      audit(db, req, "auth.password_reset_requested_unknown", { status: 200, meta: { email } });
+    }
+
+    // Mesma resposta exista ou não a conta.
+    return res.json({
+      ok: true,
+      message:
+        "Se esse e-mail tiver conta, um código de recuperação foi gerado e aparece no log do servidor. Peça o código ao suporte que administra a hospedagem e digite aqui em até 30 minutos.",
+    });
+  });
+
+  router.post("/reset-password", (req, res) => {
+    const ip = getClientIp(req);
+    const email = String(req.body?.email || "").trim().toLowerCase().slice(0, 160);
+    const code = normalizeResetCode(req.body?.code);
+    const next = String(req.body?.newPassword || "");
+
+    const gate = resetLimiter.check(`reset:${ip}:${email || "_"}`);
+    if (!gate.allowed) return tooMany(res, gate.retryAfterSec, "Muitas tentativas com código. Espere alguns minutos e peça um código novo.");
+
+    if (!email || !code) {
+      return res.status(400).json({ error: "Informe o e-mail e o código de recuperação.", code: "MISSING_CODE" });
+    }
+    if (next.length < MIN_PASSWORD_LENGTH || next.length > 256) {
+      return res.status(400).json({
+        error: `A nova senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+        code: "WEAK_PASSWORD",
+      });
+    }
+    resetLimiter.hit(`reset:${ip}:${email}`);
+
+    const invalido = () =>
+      res.status(400).json({
+        error: "Código inválido ou vencido. Confira o código ou peça um novo em \"Esqueci minha senha\".",
+        code: "INVALID_RESET_CODE",
+      });
+
+    const userRow = db
+      .prepare("SELECT * FROM users WHERE lower(email) = ? AND active = 1 LIMIT 1")
+      .get(email);
+    if (!userRow) {
+      audit(db, req, "auth.password_reset_failed", { status: 400, meta: { email } });
+      return invalido();
+    }
+
+    const reset = db
+      .prepare("SELECT * FROM password_resets WHERE user_id = ? ORDER BY created_at DESC LIMIT 1")
+      .get(userRow.id);
+    if (!reset || new Date(reset.expires_at).getTime() <= Date.now()) {
+      if (reset) db.prepare("DELETE FROM password_resets WHERE id = ?").run(reset.id);
+      audit(db, req, "auth.password_reset_failed", { userId: userRow.id, status: 400 });
+      return invalido();
+    }
+
+    const expected = Buffer.from(String(reset.code_hash), "utf8");
+    const given = Buffer.from(hashSecret(code), "utf8");
+    const matches = expected.length === given.length && crypto.timingSafeEqual(expected, given);
+    if (!matches) {
+      const attempts = Number(reset.attempts || 0) + 1;
+      if (attempts >= RESET_CODE_MAX_ATTEMPTS) {
+        // Código queimado: só um novo pedido gera outro.
+        db.prepare("DELETE FROM password_resets WHERE id = ?").run(reset.id);
+      } else {
+        db.prepare("UPDATE password_resets SET attempts = ? WHERE id = ?").run(attempts, reset.id);
+      }
+      audit(db, req, "auth.password_reset_failed", { userId: userRow.id, status: 400 });
+      return invalido();
+    }
+
+    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(next), userRow.id);
+    db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userRow.id);
+    // Senha nova derruba todas as sessões abertas (mesma regra da troca logada).
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userRow.id);
+    accountLimiter.reset(`login-acct:${email}`);
+    audit(db, req, "auth.password_reset_done", { userId: userRow.id, status: 200 });
     return res.json({ ok: true });
   });
 

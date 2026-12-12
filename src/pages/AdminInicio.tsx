@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Cloud,
@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   Tv,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react";
@@ -30,8 +31,10 @@ import {
   type OverviewResponse,
   type TarefaRecepcao,
 } from "../lib/api";
-import { SPACES, type Access } from "../lib/spaces";
+import { SPACES, professionalIdOf, type Access } from "../lib/spaces";
 import { adminPathFor, navigate, type AdminSection } from "../lib/router";
+import { fundoDaFaixa } from "../lib/fundos";
+import { compararFila, esperaLongaNormal, minutosEsperando } from "../lib/fila-ordem";
 
 interface AdminInicioProps {
   ctx: AdminContextResponse;
@@ -193,20 +196,6 @@ function tipoClima(codigo: number): keyof typeof CLIMA_TEXTO {
 }
 
 
-/** Faixa da tela inicial conforme a funcao de quem entrou e a
- *  especialidade da clinica. Imagens da Maria em public/fundos/. */
-function fundoDaFaixa(space: Access, specialty: string): string {
-  const esp = (specialty || "").toLowerCase();
-  if (space === "recepcao") return "/fundos/recepcao.jpg";
-  if (space === "enfermagem") return "/fundos/enfermagem.jpg";
-  if (space === "financeiro" || space === "gestao" || space === "suporte") return "/fundos/financeiro.jpg";
-  // profissional: especialidade manda quando indica uma das faixas
-  if (/odonto|dent/.test(esp)) return "/fundos/odonto.jpg";
-  if (/fisio|reabilita|pilates|ortoped/.test(esp)) return "/fundos/fisio.jpg";
-  if (/estetic|beleza|dermato|spa/.test(esp)) return "/fundos/estetica.jpg";
-  return "/fundos/medico.jpg";
-}
-
 /** Clima do dia sem chave (Open-Meteo): geolocalizacao se permitir, senao Presidente Prudente. */
 function useClima(): Clima | null {
   const [clima, setClima] = useState<Clima | null>(null);
@@ -275,12 +264,24 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
   const [tarefas, setTarefas] = useState<TarefaRecepcao[] | null>(null);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
+  const [cadastrados, setCadastrados] = useState<Array<{ id: string; name: string; phone?: string }>>([]);
+  const buscaTocada = useRef(false);
 
   const podeFila = accesses.some((a) => ["recepcao", "enfermagem", "profissional", "gestao", "suporte"].includes(a));
   const podeCaixa = accesses.some((a) => ["recepcao", "financeiro", "gestao", "suporte"].includes(a));
   const clinico = space === "profissional" || space === "enfermagem";
   const podeAgenda = SPACES[space].sections.includes("agenda");
+  // Encaixe/demanda espontânea é caminho da recepção (e da gestão).
+  const podeEncaixar = space === "recepcao" || space === "gestao";
   const clima = useClima();
+
+  // Fundo da faixa: função/especialidade de quem entrou manda (dentista em
+  // clínica médica vê odonto), especialidade da clínica é reserva.
+  const meuProfissional = ctx.professionals.find((p) => p.id === professionalIdOf(ctx.clinics, ctx.clinic.id));
+  const fundo = fundoDaFaixa(space, {
+    especialidadePessoa: [meuProfissional?.role, meuProfissional?.specialty, meuProfissional?.title].filter(Boolean).join(" "),
+    especialidadeClinica: ctx.clinic.specialty || "",
+  });
 
   // Parallax discreto da faixa: camadas se movem poucos pixels com o mouse.
   function parallaxHero(e: React.MouseEvent<HTMLElement>) {
@@ -303,20 +304,22 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
     navigate(`/admin/agenda?${params.toString()}`);
   }
 
+  const carregarFila = useCallback(async () => {
+    if (!podeFila) return;
+    try {
+      const r = await api.fila.list(clinico ? { mine: "1" } : undefined);
+      setFila(r.items);
+    } catch {
+      setErro("Não foi possível carregar a fila de hoje. Atualize a página para tentar de novo.");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.clinic.id, space]);
+
   useEffect(() => {
     let cancelado = false;
     const jobs: Promise<unknown>[] = [];
     if (podeFila) {
-      jobs.push(
-        api.fila
-          .list(clinico ? { mine: "1" } : undefined)
-          .then((r) => {
-            if (!cancelado) setFila(r.items);
-          })
-          .catch(() => {
-            if (!cancelado) setErro("Não foi possível carregar a fila de hoje. Atualize a página para tentar de novo.");
-          }),
-      );
+      jobs.push(carregarFila());
       jobs.push(
         api.fila
           .tarefas()
@@ -344,6 +347,30 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.clinic.id, space]);
 
+  // Busca viva: ao digitar, a lista de hoje atualiza sozinha (sem F5) e,
+  // para a recepção, procura também o paciente já cadastrado para encaixar
+  // quem veio sem horário hoje.
+  useEffect(() => {
+    if (!buscaTocada.current) return;
+    const termo = busca.trim();
+    const t = window.setTimeout(() => {
+      void carregarFila();
+      if (!podeEncaixar || termo.length < 2) {
+        setCadastrados([]);
+        return;
+      }
+      api.admin
+        .listPatients({ search: termo })
+        .then((r) => {
+          const lista = (r as { patients?: Array<{ id: string; name: string; phone?: string }> }).patients || [];
+          setCadastrados(lista.slice(0, 5));
+        })
+        .catch(() => setCadastrados([]));
+    }, 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busca]);
+
   const hoje = useMemo(() => {
     const texto = new Date().toLocaleDateString("pt-BR", {
       weekday: "long",
@@ -360,16 +387,21 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
   const concluidos = ativos.filter((i) => i.status === "completed").length;
   const pixHoje = caixa ? caixa.porForma?.pix ?? caixa.porForma?.Pix ?? 0 : 0;
 
+  // Ordem única da fila, a mesma da Agenda Blindada, da Minha fila e da TV:
+  // risco, preferencial por critério, horário, chegada como desempate.
   const aguardandoLista = ativos
     .filter((i) => i.status === "waiting" || i.status === "called")
-    .sort((a, b) => {
-      const prefA = a.patient?.preferential ? 0 : 1;
-      const prefB = b.patient?.preferential ? 0 : 1;
-      if (prefA !== prefB) return prefA - prefB;
-      return String(a.startsAt || a.time).localeCompare(String(b.startsAt || b.time));
-    });
+    .sort((a, b) =>
+      compararFila(
+        { id: a.id, risk: a.risk, preferential: a.patient?.preferential, startsAt: a.startsAt, arrivedAt: a.arrivedAt },
+        { id: b.id, risk: b.risk, preferential: b.patient?.preferential, startsAt: b.startsAt, arrivedAt: b.arrivedAt },
+      ),
+    );
   const proximoFila = aguardandoLista[0] || null;
   const preferenciaisAguardando = aguardandoLista.filter((i) => i.patient?.preferential).length;
+  const esperaLonga = aguardandoLista.filter((i) =>
+    esperaLongaNormal({ preferential: i.patient?.preferential, arrivedAt: i.arrivedAt }),
+  );
 
   // Pacientes na clínica agora: aguardando + chamados + em atendimento.
   const naClinicaAgora = podeFila
@@ -442,17 +474,21 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
     .sort((a, b) => a.time.localeCompare(b.time))
     .slice(0, 6);
   const agendaOverview = !podeFila && overview ? overview.today.appointments.slice(0, 6) : [];
-  // Busca rapida da recepcao: paciente falou o nome, acha na lista de hoje.
+  // Busca rápida da recepção: paciente falou o nome, acha na lista de hoje
+  // (até 10 nomes, avisando se houver mais). Quem não tem horário hoje cai
+  // no caminho do encaixe, com o cadastro já procurado abaixo.
   const normalizar = (t: string) =>
     t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const buscaLimpa = normalizar(busca.trim());
   const pacientesHoje = ativos
     .filter((i) => ["scheduled", "confirmed", "waiting", "called", "in_progress"].includes(i.status))
     .sort((a, b) => a.time.localeCompare(b.time));
-  const listaDestaque = (buscaLimpa
+  const achadosHoje = buscaLimpa
     ? pacientesHoje.filter((i) => normalizar(i.patient?.name || "").includes(buscaLimpa))
-    : proximos
-  ).slice(0, 5);
+    : proximos;
+  const listaDestaque = achadosHoje.slice(0, buscaLimpa ? 10 : 5);
+  const idsHoje = new Set(pacientesHoje.map((i) => i.patient?.id).filter(Boolean));
+  const cadastradosSemHorario = cadastrados.filter((p) => !idsHoje.has(p.id));
   const atalhos = ATALHOS.filter((a) => SPACES[space].sections.includes(a.section)).slice(0, 6);
 
   return (
@@ -473,17 +509,8 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
           )}
         </div>
         <span className="inicio-hero-camada" aria-hidden="true">
-          <img
-            className="inicio-hero-fundo"
-            src={fundoDaFaixa(space, ctx.clinic.specialty || "").replace(".jpg", "-cenario.webp")}
-            alt=""
-          />
-          <img
-            key={fundoDaFaixa(space, ctx.clinic.specialty || "")}
-            className="inicio-hero-fundo inicio-hero-pessoa"
-            src={fundoDaFaixa(space, ctx.clinic.specialty || "").replace(".jpg", "-pessoa.webp")}
-            alt=""
-          />
+          <img className="inicio-hero-fundo" src={`/fundos/${fundo}-cenario.webp`} alt="" />
+          <img key={fundo} className="inicio-hero-fundo inicio-hero-pessoa" src={`/fundos/${fundo}-pessoa.webp`} alt="" />
           <span className="inicio-hero-veu" />
         </span>
         <span className="inicio-hero-orbe is-um" aria-hidden="true" />
@@ -529,6 +556,16 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
               {preferenciaisAguardando > 0
                 ? `${preferenciaisAguardando} preferencia${preferenciaisAguardando === 1 ? "l" : "is"} aguardando.`
                 : "Nenhum preferencial aguardando."}
+              {esperaLonga.length > 0 && (
+                <>
+                  {" "}
+                  <span className="inicio-espera-longa">
+                    {esperaLonga[0].patient?.name || "Paciente"} esperando há{" "}
+                    {minutosEsperando(esperaLonga[0].arrivedAt)} min
+                    {esperaLonga.length > 1 ? ` (e mais ${esperaLonga.length - 1})` : ""}.
+                  </span>
+                </>
+              )}
             </p>
             )}
           </div>
@@ -538,7 +575,7 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
           <h2>Pacientes de hoje</h2>
           <p className="inicio-chegou-dica">
             {podeAgenda
-              ? "Paciente chegou e falou o nome? Busque, clique nele e marque que chegou na Agenda Blindada."
+              ? "Paciente chegou e falou o nome? Busque, clique nele e marque que chegou na Agenda Blindada. Veio sem hora marcada? A busca mostra o caminho do encaixe."
               : "Horários de hoje na clínica."}
           </p>
           {podeFila && (
@@ -547,9 +584,13 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
               <input
                 type="search"
                 value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar paciente de hoje pelo nome"
-                aria-label="Buscar paciente de hoje pelo nome"
+                onFocus={() => void carregarFila()}
+                onChange={(e) => {
+                  buscaTocada.current = true;
+                  setBusca(e.target.value);
+                }}
+                placeholder="Buscar paciente pelo nome"
+                aria-label="Buscar paciente pelo nome"
               />
             </label>
           )}
@@ -559,7 +600,7 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
             <p className="inicio-vazio">Carregando os próximos horários.</p>
           ) : listaDestaque.length === 0 ? (
             <p className="inicio-vazio">
-              {buscaLimpa ? "Nenhum paciente de hoje com esse nome." : "Nenhum atendimento restante hoje."}
+              {buscaLimpa ? "Nenhum paciente com horário hoje com esse nome." : "Nenhum atendimento restante hoje."}
             </p>
           ) : (
             <ul className="inicio-lista">
@@ -603,6 +644,52 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
                 );
               })}
             </ul>
+          )}
+          {podeFila && buscaLimpa && achadosHoje.length > listaDestaque.length && (
+            <p className="inicio-busca-mais">
+              Mostrando {listaDestaque.length} de {achadosHoje.length} pacientes de hoje. Continue digitando para
+              afunilar.
+            </p>
+          )}
+          {podeEncaixar && busca.trim().length >= 2 && (
+            <div className="inicio-encaixe">
+              {cadastradosSemHorario.length > 0 && (
+                <>
+                  <p className="inicio-encaixe-titulo">Já é paciente da clínica, sem horário hoje:</p>
+                  <ul className="inicio-lista">
+                    {cadastradosSemHorario.map((p) => (
+                      <li key={p.id}>
+                        <span className="inicio-item-texto">
+                          <strong>{p.name}</strong>
+                          {p.phone && <small>{p.phone}</small>}
+                        </span>
+                        <button
+                          type="button"
+                          className="inicio-encaixe-btn"
+                          onClick={() =>
+                            navigate(
+                              `/admin/atendimentos?encaixe=1&paciente=${encodeURIComponent(p.id)}&nome=${encodeURIComponent(p.name)}`,
+                            )
+                          }
+                        >
+                          <UserPlus size={14} aria-hidden="true" /> Encaixar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <p className="inicio-encaixe-dica">
+                Veio sem hora marcada (ou o horário é de outro dia)? Adicione como encaixe, na demanda espontânea.
+              </p>
+              <button
+                type="button"
+                className="inicio-encaixe-btn is-principal"
+                onClick={() => navigate(`/admin/atendimentos?encaixe=1&busca=${encodeURIComponent(busca.trim())}`)}
+              >
+                <UserPlus size={15} aria-hidden="true" /> Adicionar como encaixe
+              </button>
+            </div>
           )}
         </div>
       </section>

@@ -655,6 +655,60 @@ button.inicio-card:focus-visible,
   white-space: nowrap;
 }
 
+/* Alerta discreto: paciente normal esperando há mais de 40 minutos. */
+.inicio-espera-longa {
+  color: var(--alerta);
+  font-weight: 700;
+}
+
+.inicio-busca-mais {
+  margin: var(--sp-2) 0 0;
+  color: var(--tinta-3);
+  font-size: var(--fs-xs);
+}
+
+/* Caminho do encaixe quando a busca não acha horário hoje. */
+.inicio-encaixe {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--linha-forte);
+}
+
+.inicio-encaixe-titulo,
+.inicio-encaixe-dica {
+  margin: 0 0 var(--sp-2);
+  color: var(--tinta-2);
+  font-size: var(--fs-sm);
+}
+
+.inicio-encaixe-dica {
+  margin-top: var(--sp-3);
+}
+
+.inicio-encaixe-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-pilula);
+  background: var(--superficie);
+  color: var(--info);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inicio-encaixe-btn:hover {
+  border-color: var(--marca-ia);
+}
+
+.inicio-encaixe-btn.is-principal {
+  background: var(--info-suave);
+}
+
 /* Faixa com fundo da recepcao: mulheres deslizando ao abrir */
 .inicio-hero {
   min-height: 240px;

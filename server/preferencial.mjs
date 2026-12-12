@@ -6,6 +6,9 @@
  * O motivo aparece so na fila interna; painel TV nunca mostra motivo.
  */
 export const PREFERENTIAL_CONDITIONS = {
+  // Quem marca pelo site responde só "precisa de atendimento preferencial? sim/não",
+  // sem dizer o motivo. A fila reconhece a prioridade; o motivo não existe para expor.
+  preferencial: "Preferencial (informado no site)",
   tea: "TEA",
   deficiencia: "Deficiência",
   gestante: "Gestante",

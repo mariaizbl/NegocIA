@@ -2710,7 +2710,8 @@ try {
     assert.equal((await httpJson("/api/admin/acessos/usr_rbac_fin", { method: "PUT", headers: sup, body: JSON.stringify({ accesses: ["financeiro"] }) })).status, 200);
 
     // Médico chama na TV; recepção não vê financeiro nem config.
-    const apt = db.prepare("SELECT id FROM appointments WHERE clinic_id = ? AND kind != 'block' LIMIT 1").get(clinicA.id);
+    // Só agendamento ainda ativo: atendido/cancelado é recusado (tela velha não ressuscita).
+    const apt = db.prepare("SELECT id FROM appointments WHERE clinic_id = ? AND kind != 'block' AND status IN ('waiting','called','confirmed','scheduled') LIMIT 1").get(clinicA.id);
     if (apt) assert.equal((await httpJson(`/api/admin/appointments/${apt.id}/call-tv`, { method: "POST", headers: med, body: "{}" })).status, 200);
     // Recepção chama na TV para a recepção e para o consultório; destino livre é recusado.
     const filaApt = db.prepare("SELECT id FROM appointments WHERE clinic_id = ? AND kind != 'block' AND status IN ('waiting','called','confirmed','scheduled') LIMIT 1").get(clinicA.id);

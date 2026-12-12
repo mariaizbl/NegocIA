@@ -216,6 +216,9 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
   const [patientPhone, setPatientPhone] = useState<string>("");
   const [patientEmail, setPatientEmail] = useState<string>("");
   const [patientCpf, setPatientCpf] = useState<string>("");
+  // Opcionais: nascimento faz o 60+ nascer preferencial; a pergunta é só sim/não, sem motivo.
+  const [patientBirthDate, setPatientBirthDate] = useState<string>("");
+  const [preferential, setPreferential] = useState<boolean | null>(null);
   const [chiefComplaint, setChiefComplaint] = useState<string>("");
   const [formError, setFormError] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -474,6 +477,13 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
       setFormError("Se preencher o CPF, digite os 11 números completos.");
       return;
     }
+    if (patientBirthDate) {
+      const nasc = new Date(`${patientBirthDate}T12:00:00`);
+      if (Number.isNaN(nasc.getTime()) || nasc.getTime() > Date.now()) {
+        setFormError("Confira a data de nascimento ou deixe o campo em branco.");
+        return;
+      }
+    }
     if (!selectedServiceId || !selectedSlot) {
       setFormError("Selecione o procedimento e um horário disponível.");
       return;
@@ -496,6 +506,8 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
         patientPhone: patientPhone.trim(),
         patientEmail: patientEmail.trim() || undefined,
         cpf: patientCpf.trim() || undefined,
+        birthDate: patientBirthDate || undefined,
+        preferential: preferential === true ? true : undefined,
         chiefComplaint: chiefComplaint.trim() || undefined,
         utmSource: utms.utmSource,
         utmCampaign: utms.utmCampaign,
@@ -505,10 +517,14 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
       setBookedResult(response);
       onBooked?.(response);
     } catch (err) {
+      if (err instanceof ApiError && err.code === "ALREADY_BOOKED_BY_YOU") {
+        // A reserva é da própria pessoa: avisar sem jogar de volta para os horários.
+        setFormError(err.message);
+        return;
+      }
       if (err instanceof ApiError && (err.status === 409 || err.code === "SLOT_CONFLICT")) {
         setConflictNotice(
-          err.message ||
-            "Esse horário acabou de ser reservado por outro paciente. Escolha outro horário livre abaixo.",
+          err.message || "Este horário não está mais disponível. Escolha outro horário livre abaixo.",
         );
         setSelectedSlot(null);
         setStep(3);
@@ -1104,6 +1120,48 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
                 </div>
 
                 <div className="cl-bk-field">
+                  <label htmlFor="bk-birth">Data de nascimento (opcional)</label>
+                  <input
+                    id="bk-birth"
+                    type="date"
+                    autoComplete="bday"
+                    max={todayStr}
+                    value={patientBirthDate}
+                    onChange={(e) => setPatientBirthDate(e.target.value)}
+                  />
+                  <span className="cl-bk-field-hint">
+                    Ajuda a clínica a preparar seu atendimento. Quem tem 60 anos ou mais já entra como preferencial.
+                  </span>
+                </div>
+
+                <div className="cl-bk-field">
+                  <label id="bk-preferencial-label">Precisa de atendimento preferencial? (opcional)</label>
+                  <div className="cl-bk-simnao" role="radiogroup" aria-labelledby="bk-preferencial-label">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={preferential === false}
+                      className={`cl-bk-simnao-op${preferential === false ? " is-on" : ""}`}
+                      onClick={() => setPreferential(false)}
+                    >
+                      Não
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={preferential === true}
+                      className={`cl-bk-simnao-op${preferential === true ? " is-on" : ""}`}
+                      onClick={() => setPreferential(true)}
+                    >
+                      Sim
+                    </button>
+                  </div>
+                  <span className="cl-bk-field-hint">
+                    Não precisa dizer o motivo. A recepção só vê que você é preferencial.
+                  </span>
+                </div>
+
+                <div className="cl-bk-field">
                   <label htmlFor="bk-complaint">
                     Qual é sua principal queixa ou objetivo? (opcional)
                   </label>
@@ -1141,10 +1199,16 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
                   <strong>Consulta agendada!</strong>
                   <p>
                     {bookedResult.pix
-                      ? "Seu horário está reservado. Falta só pagar o sinal no Pix aqui embaixo para garantir a vaga — ele é abatido no dia."
-                      : naClinica && podePagarNaClinica
-                        ? "Seu horário está garantido. Você paga tudo na clínica, no dia da consulta."
-                        : "Seu horário está garantido. Guarde esta tela e chegue com 10 minutos de antecedência."}
+                      ? `Seu horário está reservado. Pague o sinal no Pix aqui embaixo em até 30 minutos${
+                          bookedResult.appointment.depositExpiresAt
+                            ? ` (até às ${formatTimeBr(bookedResult.appointment.depositExpiresAt)})`
+                            : ""
+                        } para garantir a vaga — depois desse prazo a reserva expira e o horário é liberado. O sinal é abatido no dia.`
+                      : bookedResult.appointment.aguardandoConfirmacaoClinica
+                        ? "Seu horário está reservado, aguardando a confirmação da clínica. A clínica pede um sinal, mas ainda não cadastrou a chave Pix aqui no site, então ela vai confirmar com você pelo WhatsApp. Não pague nada por outro link."
+                        : naClinica && podePagarNaClinica
+                          ? "Seu horário está garantido. Você paga tudo na clínica, no dia da consulta."
+                          : "Seu horário está garantido. Guarde esta tela e chegue com 10 minutos de antecedência."}
                   </p>
                   <p>
                     {bookedResult.patient.name} ·{" "}
@@ -1193,10 +1257,16 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
                   <span>Sinal</span>
                   <strong>
                     {bookedResult.pix
-                      ? `Pendente · ${formatCurrency(bookedResult.pix.amountCents)} no Pix (abatido no dia)`
-                      : naClinica && podePagarNaClinica
-                        ? "Pagar tudo na clínica, no dia"
-                        : "Sem sinal antecipado"}
+                      ? `Pendente · ${formatCurrency(bookedResult.pix.amountCents)} no Pix (abatido no dia)${
+                          bookedResult.appointment.depositExpiresAt
+                            ? ` · pagar até às ${formatTimeBr(bookedResult.appointment.depositExpiresAt)}`
+                            : ""
+                        }`
+                      : bookedResult.appointment.aguardandoConfirmacaoClinica
+                        ? `Pendente de confirmação da clínica · ${formatCurrency(bookedResult.appointment.depositCents)}`
+                        : naClinica && podePagarNaClinica
+                          ? "Pagar tudo na clínica, no dia"
+                          : "Sem sinal antecipado"}
                   </strong>
                 </div>
               </div>

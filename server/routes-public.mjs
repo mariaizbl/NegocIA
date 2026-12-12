@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { origemPublica } from "./security.mjs";
-import { tvChaveDe } from "./fila.mjs";
+import { ensureFilaTables, garantirSenhasTv, tvChaveDe } from "./fila.mjs";
+import { preferentialInfo } from "./preferencial.mjs";
+import { compararFila } from "./fila-ordem.mjs";
 import express from "express";
 import {
   makeId,
@@ -72,6 +74,75 @@ function makeIsoFromDateAndMinutes(dateStr, totalMinutes) {
 
 function intervalsOverlap(startA, endA, startB, endB) {
   return startA < endB && startB < endA;
+}
+
+/** Reserva pelo site com sinal Pix pendente segura o horário por 30 minutos. */
+export const DEPOSIT_HOLD_MINUTES = 30;
+/** Remarcar/cancelar pelo link só com pelo menos 12h de antecedência. */
+export const RESCHEDULE_MIN_HOURS = 12;
+
+function depositHoldApplies(row) {
+  return (
+    row &&
+    row.status === "scheduled" &&
+    row.deposit_status === "pending" &&
+    Number(row.deposit_cents || 0) > 0 &&
+    ["site", "api_v1"].includes(row.channel || "") &&
+    !row.confirmed_at &&
+    // Sem Pix gerado (clínica sem chave) o paciente não tem como pagar: não expira.
+    Boolean(String(row.pix_payload || "").trim())
+  );
+}
+
+/** Quando a reserva com sinal pendente expira (ISO), ou null se o prazo não se aplica. */
+export function depositExpiresAt(row) {
+  if (!depositHoldApplies(row)) return null;
+  const created = new Date(row.created_at).getTime();
+  if (Number.isNaN(created)) return null;
+  return toSaoPauloIso(new Date(created + DEPOSIT_HOLD_MINUTES * 60_000));
+}
+
+/**
+ * Expiração preguiçosa: reserva do site com sinal Pix pendente há mais de
+ * 30 min é cancelada e libera o horário. Quem avisou "já paguei" (reported),
+ * confirmou presença, ou agendou pela recepção/WhatsApp não expira aqui.
+ * Chamado ao consultar horários, agendar e abrir o link de confirmação.
+ */
+export function expirePendingDeposits(db, clinicId, now = new Date()) {
+  if (!clinicId) return 0;
+  const cutoff = new Date(now.getTime() - DEPOSIT_HOLD_MINUTES * 60_000).toISOString();
+  const stale = db
+    .prepare(`
+      SELECT id, patient_id, starts_at, notes FROM appointments
+      WHERE clinic_id = ? AND status = 'scheduled' AND deposit_status = 'pending'
+        AND deposit_cents > 0 AND channel IN ('site', 'api_v1')
+        AND confirmed_at IS NULL AND TRIM(COALESCE(pix_payload, '')) != ''
+        AND datetime(created_at) <= datetime(?)
+    `)
+    .all(clinicId, cutoff);
+  if (!stale.length) return 0;
+  const nowIso = now.toISOString();
+  const updAppt = db.prepare(
+    "UPDATE appointments SET status = 'cancelled', deposit_status = 'expired', notes = ?, updated_at = ? WHERE id = ? AND status = 'scheduled' AND deposit_status = 'pending'",
+  );
+  const updTx = db.prepare(
+    "UPDATE transactions SET status = 'cancelled' WHERE clinic_id = ? AND appointment_id = ? AND category = 'sinal_pix' AND status = 'pending'",
+  );
+  let expired = 0;
+  for (const row of stale) {
+    const noteLine = `[${nowIso.slice(0, 16)}] Reserva expirada: sinal Pix não pago em ${DEPOSIT_HOLD_MINUTES} minutos; horário liberado.`;
+    const info = updAppt.run(row.notes ? `${row.notes}\n${noteLine}` : noteLine, nowIso, row.id);
+    if (!info.changes) continue;
+    updTx.run(clinicId, row.id);
+    expired += 1;
+    dispatchWebhookEvent(db, clinicId, "appointment.cancelled", {
+      appointment_id: row.id,
+      patient_id: row.patient_id,
+      starts_at: row.starts_at,
+      reason: "sinal_pix_expirado",
+    }).catch(() => {});
+  }
+  return expired;
 }
 
 function formatLgpdName(fullName) {
@@ -198,6 +269,7 @@ export function isProfessionalSlotFree(
 ) {
   const normalizedStart = toSaoPauloIso(startsAtIso);
   if (!normalizedStart) return { ok: false, reason: "Horario invalido." };
+  expirePendingDeposits(db, clinic.id, now);
 
   const startDate = new Date(normalizedStart);
   const endDate = new Date(startDate.getTime() + durationMin * 60_000);
@@ -249,7 +321,7 @@ export function isProfessionalSlotFree(
     const aptStart = new Date(apt.starts_at).getTime();
     const aptEnd = new Date(apt.ends_at).getTime();
     if (intervalsOverlap(startMs, endMs, aptStart, aptEnd)) {
-      return { ok: false, reason: "Horario acabou de ser preenchido por outro agendamento." };
+      return { ok: false, reason: "Este horário não está mais disponível. Escolha outro horário livre." };
     }
   }
 
@@ -276,6 +348,7 @@ export function computeAvailableSlots(
 ) {
   const safeDays = Math.min(14, Math.max(1, Number(days) || 1));
   const safeDuration = Math.min(240, Math.max(15, Number(durationMin) || 45));
+  expirePendingDeposits(db, clinic.id, now);
 
   const professionals = professionalId
     ? db
@@ -562,6 +635,9 @@ export function createPublicRouter(db) {
       const patientEmail = String(patientInput.email || body.patientEmail || body.email || "").trim().toLowerCase();
       const patientCpf = String(patientInput.cpf || body.cpf || "").trim();
       const patientBirthDate = String(patientInput.birthDate || body.birthDate || "").trim();
+      // Preferencial pelo site: só sim/não, sem pedir o motivo. "Sim" grava a
+      // condição genérica; 60+ nasce preferencial pela data de nascimento.
+      const querPreferencial = body.preferential === true || patientInput.preferential === true;
       const chiefComplaint = String(body.chiefComplaint || body.complaint || "").trim();
       const utmSource = String(body.utmSource || "").trim();
       const utmCampaign = String(body.utmCampaign || "").trim();
@@ -580,6 +656,25 @@ export function createPublicRouter(db) {
       }
       if (!startsAtRaw) {
         return res.status(400).json({ error: "Selecione um horario disponivel.", code: "MISSING_SLOT" });
+      }
+      // Nascimento é opcional; se vier, precisa ser uma data de verdade (é ela
+      // que faz o 60+ nascer preferencial). Data errada não entra na ficha.
+      if (patientBirthDate) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(patientBirthDate);
+        const d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+        const valida =
+          d &&
+          d.getUTCFullYear() === Number(m[1]) &&
+          d.getUTCMonth() === Number(m[2]) - 1 &&
+          d.getUTCDate() === Number(m[3]) &&
+          d.getTime() <= Date.now() &&
+          d.getUTCFullYear() >= new Date().getUTCFullYear() - 130;
+        if (!valida) {
+          return res.status(400).json({
+            error: "Confira a data de nascimento ou deixe o campo em branco.",
+            code: "INVALID_BIRTH_DATE",
+          });
+        }
       }
 
       const service = serviceId
@@ -643,9 +738,38 @@ export function createPublicRouter(db) {
         }
 
         if (!selectedProf || !slotCheck?.ok) {
+          // A reserva que segura o horário pode ser da própria pessoa (a internet
+          // caiu e ela tentou de novo): reconhecer pelo telefone, sem culpar
+          // "outro paciente" e sem devolver o link de confirmação dela.
+          const reqStart = new Date(startsAtRaw).getTime();
+          const reqEnd = reqStart + service.duration_min * 60_000;
+          const overlapping = Number.isNaN(reqStart)
+            ? []
+            : db
+                .prepare(`
+                  SELECT a.status, a.deposit_status, a.deposit_cents, a.starts_at, a.ends_at, p.phone AS patient_phone
+                  FROM appointments a LEFT JOIN patients p ON p.id = a.patient_id
+                  WHERE a.clinic_id = ? AND a.status NOT IN ('cancelled', 'no_show')
+                    AND a.professional_id IN (${candidates.map(() => "?").join(",")})
+                `)
+                .all(clinic.id, ...candidates.map((c) => c.id));
+          const own = overlapping.find(
+            (a) =>
+              normalizePhoneDigits(a.patient_phone) === patientPhone &&
+              intervalsOverlap(reqStart, reqEnd, new Date(a.starts_at).getTime(), new Date(a.ends_at).getTime()),
+          );
           db.exec("ROLLBACK");
+          if (own) {
+            const faltaSinal = own.deposit_status === "pending" && Number(own.deposit_cents || 0) > 0;
+            return res.status(409).json({
+              error: faltaSinal
+                ? `Você já reservou este horário com este telefone. Não precisa marcar de novo: pague o sinal no Pix em até ${DEPOSIT_HOLD_MINUTES} minutos da reserva para garantir a vaga, pelo link que você recebeu. Se não tiver o link, fale com a clínica no WhatsApp.`
+                : "Você já tem uma consulta marcada neste horário com este telefone. Se precisar mudar, use o link de confirmação que você recebeu ou fale com a clínica no WhatsApp.",
+              code: "ALREADY_BOOKED_BY_YOU",
+            });
+          }
           return res.status(409).json({
-            error: slotCheck?.reason || "Horario nao esta mais disponivel. Escolha outro horario.",
+            error: slotCheck?.reason || "Este horário não está mais disponível. Escolha outro horário livre.",
             code: "SLOT_CONFLICT",
           });
         }
@@ -682,6 +806,7 @@ export function createPublicRouter(db) {
                 email = CASE WHEN ? != '' AND TRIM(COALESCE(email, '')) = '' THEN ? ELSE email END,
                 cpf = CASE WHEN ? != '' AND TRIM(COALESCE(cpf, '')) = '' THEN ? ELSE cpf END,
                 birth_date = CASE WHEN ? != '' AND TRIM(COALESCE(birth_date, '')) = '' THEN ? ELSE birth_date END,
+                preferential_condition = CASE WHEN ? = 1 AND TRIM(COALESCE(preferential_condition, '')) = '' THEN 'preferencial' ELSE preferential_condition END,
                 chief_complaint = CASE WHEN ? != '' THEN ? ELSE chief_complaint END,
                 stage = ?,
                 estimated_value_cents = MAX(estimated_value_cents, ?),
@@ -697,6 +822,7 @@ export function createPublicRouter(db) {
             patientCpf,
             patientBirthDate,
             patientBirthDate,
+            querPreferencial ? 1 : 0,
             chiefComplaint,
             chiefComplaint,
             nextStage,
@@ -716,10 +842,10 @@ export function createPublicRouter(db) {
           ];
           db.prepare(`
             INSERT INTO patients (
-              id, clinic_id, name, phone, email, cpf, birth_date, stage,
+              id, clinic_id, name, phone, email, cpf, birth_date, preferential_condition, stage,
               estimated_value_cents, source, utm_source, utm_campaign,
               chief_complaint, stage_history_json, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, 'site', ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, 'site', ?, ?, ?, ?, ?, ?)
           `).run(
             patientId,
             clinic.id,
@@ -728,6 +854,7 @@ export function createPublicRouter(db) {
             patientEmail,
             patientCpf,
             patientBirthDate,
+            querPreferencial ? "preferencial" : "",
             service.price_cents,
             utmSource,
             utmCampaign,
@@ -839,6 +966,14 @@ export function createPublicRouter(db) {
           priceCents: service.price_cents,
           depositCents,
           depositStatus: depositCents > 0 ? "pending" : "none",
+          // Com Pix gerado, a reserva expira se o sinal não for pago no prazo.
+          depositExpiresAt:
+            depositCents > 0 && pixResult
+              ? toSaoPauloIso(new Date(Date.now() + DEPOSIT_HOLD_MINUTES * 60_000))
+              : null,
+          // Clínica pede sinal mas não tem chave Pix: horário reservado, ainda
+          // NÃO garantido — depende de a clínica confirmar com o paciente.
+          aguardandoConfirmacaoClinica: depositCents > 0 && !pixResult,
           confirmToken,
           triageToken,
         },
@@ -876,16 +1011,25 @@ export function createPublicRouter(db) {
   // Portal de confirmacao self-service (GET)
   router.get("/confirm/:token", async (req, res, next) => {
     try {
-      const row = loadAppointmentByToken(db, req.params.token, "confirm_token");
+      let row = loadAppointmentByToken(db, req.params.token, "confirm_token");
       if (!row) {
         return res.status(404).json({
           error: "Link de confirmacao nao encontrado ou expirado.",
           code: "CONFIRM_NOT_FOUND",
         });
       }
+      // Abrir o link também faz a expiração preguiçosa da própria reserva.
+      if (expirePendingDeposits(db, row.clinic_id)) {
+        row = loadAppointmentByToken(db, req.params.token, "confirm_token") || row;
+      }
 
       let pix = null;
-      if (row.deposit_cents > 0 && (row.pix_payload || row.clinic_pix_key)) {
+      if (
+        row.deposit_cents > 0 &&
+        ["pending", "reported"].includes(row.deposit_status) &&
+        !["cancelled", "completed", "no_show"].includes(row.status) &&
+        (row.pix_payload || row.clinic_pix_key)
+      ) {
         const clinicStub = {
           name: row.clinic_name,
           city: row.clinic_city,
@@ -927,6 +1071,12 @@ export function createPublicRouter(db) {
           depositCents: row.deposit_cents,
           depositStatus: row.deposit_status,
           depositPaidAt: row.deposit_paid_at,
+          depositExpiresAt: depositExpiresAt(row),
+          aguardandoConfirmacaoClinica:
+            row.deposit_cents > 0 &&
+            row.deposit_status === "pending" &&
+            !String(row.clinic_pix_key || "").trim() &&
+            !String(row.pix_payload || "").trim(),
           confirmedAt: row.confirmed_at,
           triageCompletedAt: row.triage_completed_at,
           confirmToken: row.confirm_token,
@@ -973,27 +1123,80 @@ export function createPublicRouter(db) {
 
   // Portal de confirmacao self-service (POST: confirm | reschedule | cancel | declare_pix)
   router.post("/confirm/:token", (req, res) => {
-    const row = loadAppointmentByToken(db, req.params.token, "confirm_token");
+    let row = loadAppointmentByToken(db, req.params.token, "confirm_token");
     if (!row) {
       return res.status(404).json({
         error: "Link de confirmacao nao encontrado.",
         code: "CONFIRM_NOT_FOUND",
       });
     }
+    if (expirePendingDeposits(db, row.clinic_id)) {
+      row = loadAppointmentByToken(db, req.params.token, "confirm_token") || row;
+    }
 
     const action = String(req.body?.action || "confirm").trim().toLowerCase();
     const nowIso = new Date().toISOString();
+    const contatoClinica = row.clinic_whatsapp || row.clinic_phone || "";
+    const faleComClinica = contatoClinica
+      ? ` Fale com a clínica pelo WhatsApp ${contatoClinica} para resolver.`
+      : " Fale com a clínica para resolver.";
+
+    /**
+     * Trava de remarcar/cancelar pelo link: só consulta ainda por acontecer
+     * (scheduled/confirmed) e com pelo menos 12h de antecedência, como diz
+     * o texto da política de sinal. Devolve { error, code } ou null.
+     */
+    const travaRemarcarCancelar = (verbo) => {
+      if (row.status === "completed") {
+        return { error: `Esta consulta já foi atendida, então não dá para ${verbo} pelo link.${faleComClinica}`, code: "ALREADY_COMPLETED" };
+      }
+      if (["waiting", "called", "in_progress"].includes(row.status)) {
+        return { error: `Você já está na clínica ou em atendimento, então não dá para ${verbo} pelo link.${faleComClinica}`, code: "ALREADY_IN_CARE" };
+      }
+      if (row.status === "cancelled") {
+        return {
+          error:
+            row.deposit_status === "expired"
+              ? "Esta reserva expirou porque o sinal não foi pago no prazo e o horário foi liberado. Agende um novo horário no site da clínica."
+              : `Esta consulta já está cancelada.${faleComClinica}`,
+          code: "ALREADY_CANCELLED",
+        };
+      }
+      if (row.status === "no_show") {
+        return { error: `A falta nesta consulta já foi registrada, então não dá para ${verbo} pelo link.${faleComClinica}`, code: "ALREADY_NO_SHOW" };
+      }
+      if (!["scheduled", "confirmed"].includes(row.status)) {
+        return { error: `Não dá para ${verbo} esta consulta pelo link.${faleComClinica}`, code: "INVALID_STATE" };
+      }
+      const faltamMs = new Date(row.starts_at).getTime() - Date.now();
+      if (!(faltamMs >= RESCHEDULE_MIN_HOURS * 3600_000)) {
+        return {
+          error: `Faltam menos de ${RESCHEDULE_MIN_HOURS} horas para a consulta, então não dá para ${verbo} pelo link.${faleComClinica}`,
+          code: "TOO_LATE_12H",
+        };
+      }
+      return null;
+    };
 
     if (action === "confirm") {
       if (row.status === "cancelled") {
         return res.status(409).json({
-          error: "Esta consulta ja foi cancelada. Agende um novo horario.",
+          error:
+            row.deposit_status === "expired"
+              ? "Esta reserva expirou porque o sinal não foi pago no prazo e o horário foi liberado. Agende um novo horário no site da clínica."
+              : "Esta consulta já foi cancelada. Agende um novo horário.",
           code: "ALREADY_CANCELLED",
         });
       }
-      const nextStatus = ["completed", "called", "waiting"].includes(row.status)
-        ? row.status
-        : "confirmed";
+      if (["completed", "no_show"].includes(row.status)) {
+        return res.status(409).json({
+          error: `Esta consulta já foi encerrada.${faleComClinica}`,
+          code: "ALREADY_COMPLETED",
+        });
+      }
+      // Confirmar presença só tira de "scheduled"; quem já está na clínica ou
+      // em atendimento não volta para "confirmed" por um clique no link velho.
+      const nextStatus = row.status === "scheduled" ? "confirmed" : row.status;
       db.prepare(`
         UPDATE appointments
         SET status = ?, confirmed_at = COALESCE(confirmed_at, ?), updated_at = ?
@@ -1017,6 +1220,12 @@ export function createPublicRouter(db) {
     }
 
     if (action === "declare_pix") {
+      if (["cancelled", "completed", "no_show"].includes(row.status) || !(row.deposit_cents > 0)) {
+        return res.status(409).json({
+          error: `Não há sinal pendente nesta consulta.${faleComClinica}`,
+          code: "NO_PENDING_DEPOSIT",
+        });
+      }
       const nextDeposit = row.deposit_status === "paid" ? "paid" : "reported";
       const noteLine = `[${nowIso.slice(0, 16)}] Paciente informou pagamento do sinal Pix pelo portal.`;
       const nextNotes = row.notes ? `${row.notes}\n${noteLine}` : noteLine;
@@ -1041,6 +1250,8 @@ export function createPublicRouter(db) {
     }
 
     if (action === "reschedule") {
+      const trava = travaRemarcarCancelar("remarcar");
+      if (trava) return res.status(409).json(trava);
       const newStartsAt = String(req.body?.startsAt || "").trim();
       const targetProfId = String(req.body?.professionalId || row.professional_id).trim();
       if (!newStartsAt) {
@@ -1085,33 +1296,85 @@ export function createPublicRouter(db) {
         status: "confirmed",
         startsAt: check.startsAt,
         endsAt: check.endsAt,
-        message: "Horário reagendado e confirmado.",
+        message:
+          row.deposit_status === "paid"
+            ? "Horário reagendado e confirmado. Seu sinal pago continua valendo e abatido no novo horário."
+            : "Horário reagendado e confirmado.",
       });
     }
 
     if (action === "cancel") {
+      const trava = travaRemarcarCancelar("cancelar");
+      if (trava) return res.status(409).json(trava);
       const reason = String(req.body?.reason || "").trim();
       const noteLine = `[${nowIso.slice(0, 16)}] Cancelado pelo paciente${reason ? `: ${reason}` : "."}`;
       const nextNotes = row.notes ? `${row.notes}\n${noteLine}` : noteLine;
+      // Sinal já pago (ou que o paciente diz ter pago) não some no cancelamento:
+      // a recepção recebe tarefa para decidir devolução ou crédito.
+      const sinalPago = row.deposit_status === "paid" && row.deposit_cents > 0;
+      const sinalInformado = row.deposit_status === "reported" && row.deposit_cents > 0;
+      const valorSinal = (row.deposit_cents / 100).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      });
 
       db.prepare(`
         UPDATE appointments
         SET status = 'cancelled', notes = ?, updated_at = ?
         WHERE id = ?
       `).run(nextNotes, nowIso, row.id);
+      // Sinal ainda pendente não fica "a receber" de consulta cancelada.
+      db.prepare(
+        "UPDATE transactions SET status = 'cancelled' WHERE clinic_id = ? AND appointment_id = ? AND category = 'sinal_pix' AND status = 'pending'",
+      ).run(row.clinic_id, row.id);
+
+      let refundTaskCreated = false;
+      if (sinalPago || sinalInformado) {
+        ensureFilaTables(db);
+        const jaTem = db
+          .prepare(
+            "SELECT id FROM recepcao_tarefas WHERE clinic_id = ? AND appointment_id = ? AND kind = 'sinal_devolucao' AND done_at IS NULL",
+          )
+          .get(row.clinic_id, row.id);
+        if (!jaTem) {
+          db.prepare(`
+            INSERT INTO recepcao_tarefas (id, clinic_id, patient_id, appointment_id, kind, title, detail, due_date, amount_cents, created_by, created_at)
+            VALUES (?, ?, ?, ?, 'sinal_devolucao', ?, ?, ?, ?, 'paciente (link)', ?)
+          `).run(
+            makeId("tsk"),
+            row.clinic_id,
+            row.patient_id || null,
+            row.id,
+            sinalPago
+              ? "Decidir devolução ou crédito do sinal"
+              : "Conferir sinal informado e decidir devolução ou crédito",
+            `Paciente cancelou pelo link uma consulta com sinal de ${valorSinal} ${sinalPago ? "já pago" : "que ele diz ter pago (em conferência)"}. Falar com o paciente e decidir: devolver o valor ou deixar como crédito para a próxima consulta.`,
+            getSaoPauloTodayDateStr(),
+            row.deposit_cents,
+            nowIso,
+          );
+        }
+        refundTaskCreated = true;
+      }
 
       dispatchWebhookEvent(db, row.clinic_id, "appointment.cancelled", {
         appointment_id: row.id,
         patient_name: row.patient_name,
         starts_at: row.starts_at,
         reason,
+        deposit_refund_task: refundTaskCreated,
       }).catch(() => {});
 
       return res.json({
         ok: true,
         action: "cancel",
         status: "cancelled",
-        message: "Consulta cancelada. O horario foi liberado na agenda.",
+        depositRefundTask: refundTaskCreated,
+        message: sinalPago
+          ? `Consulta cancelada e horário liberado. Como você já pagou o sinal de ${valorSinal}, a recepção vai falar com você para decidir a devolução do valor ou deixar como crédito para a próxima consulta.`
+          : sinalInformado
+            ? `Consulta cancelada e horário liberado. Você tinha avisado o pagamento do sinal de ${valorSinal}: a recepção vai conferir e falar com você sobre devolução ou crédito.`
+            : "Consulta cancelada. O horário foi liberado na agenda.",
       });
     }
 
@@ -1619,28 +1882,45 @@ export function createPublicRouter(db) {
     const dayStart = `${today}T00:00:00${TZ_OFFSET}`;
     const dayEnd = `${today}T23:59:59${TZ_OFFSET}`;
 
+    // Senha gravada no agendamento: cancelar não renumera ninguém.
+    garantirSenhasTv(db, clinic.id, today);
+
     const rows = db
       .prepare(`
         SELECT
-          a.id, a.starts_at, a.ends_at, a.status, a.title,
+          a.id, a.starts_at, a.ends_at, a.status, a.title, a.kind, a.risk, a.tv_ticket,
           a.checked_in_at, a.called_at, a.called_room,
-          p.name AS patient_name,
+          p.name AS patient_name, p.birth_date AS patient_birth_date,
+          p.preferential_condition AS patient_preferential_condition,
           pr.name AS professional_name, pr.room_name AS professional_room_name
         FROM appointments a
         LEFT JOIN patients p ON p.id = a.patient_id
         JOIN professionals pr ON pr.id = a.professional_id
         WHERE a.clinic_id = ?
-          AND a.kind = 'consultation'
+          AND a.kind != 'block'
           AND a.starts_at >= ?
           AND a.starts_at <= ?
-          AND a.status NOT IN ('cancelled', 'no_show')
+          AND a.status NOT IN ('cancelled', 'no_show', 'blocked')
         ORDER BY a.starts_at ASC
       `)
       .all(clinic.id, dayStart, dayEnd);
 
-    const withTicket = rows.map((r, idx) => ({
+    const idadeDe = (birthDate) => {
+      if (!birthDate) return null;
+      const nasc = new Date(`${String(birthDate).slice(0, 10)}T12:00:00`);
+      if (Number.isNaN(nasc.getTime())) return null;
+      const hoje = new Date();
+      let idade = hoje.getFullYear() - nasc.getFullYear();
+      const m = hoje.getMonth() - nasc.getMonth();
+      if (m < 0 || (m === 0 && hoje.getDate() < nasc.getDate())) idade -= 1;
+      return idade >= 0 && idade <= 130 ? idade : null;
+    };
+
+    // Encaixe e retorno entram no telão igual à consulta. A TV mostra o selo
+    // de preferencial, nunca o motivo; o risco só ordena, não é exposto.
+    const withTicket = rows.map((r) => ({
       id: r.id,
-      ticket: `P-${String(idx + 1).padStart(2, "0")}`,
+      ticket: `P-${String(r.tv_ticket || 0).padStart(2, "0")}`,
       displayName: formatLgpdName(r.patient_name),
       firstName: String(r.patient_name || "Paciente").trim().split(/\s+/)[0],
       room: r.called_room || r.professional_room_name || "Consultorio 01",
@@ -1650,6 +1930,8 @@ export function createPublicRouter(db) {
       status: r.status,
       checkedInAt: r.checked_in_at,
       calledAt: r.called_at,
+      preferential: preferentialInfo(idadeDe(r.patient_birth_date), r.patient_preferential_condition).preferential,
+      _risk: r.risk || "",
     }));
 
     const calledList = withTicket
@@ -1661,13 +1943,25 @@ export function createPublicRouter(db) {
 
     const recentCalls = calledList.filter((item) => !currentCall || item.id !== currentCall.id).slice(0, 4);
 
+    // Mesma ordem das outras telas: risco, preferencial, horário, chegada.
     const waitingQueue = withTicket
       .filter((item) => item.status === "waiting")
-      .sort((a, b) => String(a.checkedInAt || a.startsAt).localeCompare(String(b.checkedInAt || b.startsAt)));
+      .sort((a, b) =>
+        compararFila(
+          { id: a.id, risk: a._risk, preferential: a.preferential, startsAt: a.startsAt, arrivedAt: a.checkedInAt },
+          { id: b.id, risk: b._risk, preferential: b.preferential, startsAt: b.startsAt, arrivedAt: b.checkedInAt },
+        ),
+      );
 
     const upcoming = withTicket
       .filter((item) => item.status === "confirmed" || item.status === "scheduled")
       .slice(0, 6);
+
+    const semRisco = (item) => {
+      if (!item) return item;
+      const { _risk, ...resto } = item;
+      return resto;
+    };
 
     return res.json({
       clinic: {
@@ -1681,10 +1975,10 @@ export function createPublicRouter(db) {
       },
       today,
       serverTime: new Date().toISOString(),
-      currentCall,
-      recentCalls,
-      waitingQueue,
-      upcoming,
+      currentCall: semRisco(currentCall),
+      recentCalls: recentCalls.map(semRisco),
+      waitingQueue: waitingQueue.map(semRisco),
+      upcoming: upcoming.map(semRisco),
       stats: {
         waitingCount: waitingQueue.length,
         totalToday: withTicket.length,

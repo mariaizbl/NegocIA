@@ -5,7 +5,8 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { createActiveClinicMiddleware, createRequireAuth, hasClinicalAccess, listClinicsForUser } from "./auth.mjs";
-import { CLINICAL_PATIENT_BODY_FIELDS } from "./fila.mjs";
+import { CLINICAL_PATIENT_BODY_FIELDS, garantirSenhasTv } from "./fila.mjs";
+import { recusaChegouOuChamar } from "./fila-ordem.mjs";
 import {
   makeId,
   makeToken,
@@ -1807,6 +1808,11 @@ export function createAdminRouter(db) {
         return res.status(400).json({ error: "Status de agendamento invalido.", code: "INVALID_STATUS" });
       }
       nextStatus = body.status;
+      // Tela velha não ressuscita atendimento encerrado voltando para a fila.
+      if (nextStatus === "waiting" || nextStatus === "called") {
+        const recusa = recusaChegouOuChamar(current.status, nextStatus === "called" ? "chamar na TV" : "marcar a chegada");
+        if (recusa) return res.status(409).json({ error: recusa, code: "ALREADY_CLOSED" });
+      }
     }
 
     const nowIso = new Date().toISOString();
@@ -1974,6 +1980,11 @@ export function createAdminRouter(db) {
     if (!current) {
       return res.status(404).json({ error: "Agendamento nao encontrado.", code: "NOT_FOUND" });
     }
+    // Tela velha não ressuscita atendimento encerrado voltando para a fila.
+    if (status === "waiting" || status === "called") {
+      const recusa = recusaChegouOuChamar(current.status, status === "called" ? "chamar na TV" : "marcar a chegada");
+      if (recusa) return res.status(409).json({ error: recusa, code: "ALREADY_CLOSED" });
+    }
 
     const nowIso = new Date().toISOString();
     const prof = db
@@ -2050,13 +2061,20 @@ export function createAdminRouter(db) {
     if (current.kind === "block") {
       return res.status(400).json({ error: "Bloqueios nao possuem check-in.", code: "IS_BLOCK" });
     }
+    // Tela velha: quem já foi atendido/cancelou não volta para a fila, e a
+    // hora original de chegada nunca é apagada por um segundo "Chegou".
+    const recusa = recusaChegouOuChamar(current.status, "marcar a chegada");
+    if (recusa) return res.status(409).json({ error: recusa, code: "ALREADY_CLOSED" });
 
     const nowIso = new Date().toISOString();
-    db.prepare(`
-      UPDATE appointments
-      SET status = 'waiting', checked_in_at = ?, confirmed_at = COALESCE(confirmed_at, ?), updated_at = ?
-      WHERE id = ?
-    `).run(nowIso, nowIso, nowIso, current.id);
+    if (current.status !== "waiting" && current.status !== "called") {
+      db.prepare(`
+        UPDATE appointments
+        SET status = 'waiting', checked_in_at = COALESCE(checked_in_at, ?), confirmed_at = COALESCE(confirmed_at, ?), updated_at = ?
+        WHERE id = ?
+      `).run(nowIso, nowIso, nowIso, current.id);
+    }
+    garantirSenhasTv(db, clinic.id, String(current.starts_at || "").slice(0, 10));
 
     if (current.patient_id) {
       promotePatientStage(db, current.patient_id, "confirmado", "Check-in na recepcao", req.user?.name || "admin");
@@ -2084,7 +2102,7 @@ export function createAdminRouter(db) {
     dispatchWebhookEvent(db, clinic.id, "appointment.checked_in", {
       appointmentId: current.id,
       patientId: current.patient_id,
-      checkedInAt: nowIso,
+      checkedInAt: current.checked_in_at || nowIso,
     });
 
     return res.json({ appointment: formatAppointmentRow(updatedRow, baseOrigin, clinic.name) });
@@ -2136,6 +2154,9 @@ export function createAdminRouter(db) {
     if (current.kind === "block") {
       return res.status(400).json({ error: "Bloqueios nao podem ser chamados na TV.", code: "IS_BLOCK" });
     }
+    // Tela velha não chama na TV quem já foi atendido/cancelou.
+    const recusa = recusaChegouOuChamar(current.status, "chamar na TV");
+    if (recusa) return res.status(409).json({ error: recusa, code: "ALREADY_CLOSED" });
 
     const prof = db
       .prepare("SELECT name, room_name FROM professionals WHERE id = ?")
@@ -2174,6 +2195,7 @@ export function createAdminRouter(db) {
         updated_at = ?
       WHERE id = ?
     `).run(nowIso, roomName, nowIso, nowIso, current.id);
+    garantirSenhasTv(db, clinic.id, String(current.starts_at || "").slice(0, 10));
 
     const updatedRow = db
       .prepare(`
@@ -2343,7 +2365,9 @@ export function createAdminRouter(db) {
     const stageFilter = String(req.query.stage || "").trim();
     const sourceFilter = String(req.query.source || "").trim().toLowerCase();
     const tagFilter = String(req.query.tag || "").trim().toLowerCase();
-    const search = String(req.query.search || "").trim().toLowerCase();
+    // Busca sem acento: "jose" acha "José" (a recepção digita como ouve).
+    const semAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const search = semAcento(String(req.query.search || req.query.q || "").trim());
     const sort = String(req.query.sort || "updated").trim();
 
     const rows = db
@@ -2419,10 +2443,9 @@ export function createAdminRouter(db) {
     let filteredForBoard = allFormatted;
     if (search) {
       filteredForBoard = filteredForBoard.filter((p) => {
-        const hay = [p.name, p.phone, p.email, p.cpf, p.chiefComplaint, p.notes, ...(p.tags || [])]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
+        const hay = semAcento(
+          [p.name, p.phone, p.email, p.cpf, p.chiefComplaint, p.notes, ...(p.tags || [])].filter(Boolean).join(" "),
+        );
         return hay.includes(search);
       });
     }

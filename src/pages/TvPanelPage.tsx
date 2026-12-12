@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Accessibility,
   Bell,
   Maximize2,
   Minimize2,
@@ -23,6 +24,8 @@ interface TvCallItem {
   status: string;
   checkedInAt?: string | null;
   calledAt?: string | null;
+  /** Selo de preferencial, sem motivo. */
+  preferential?: boolean;
 }
 
 interface TvPayload {
@@ -510,6 +513,11 @@ export const TvPanelPage: React.FC<{ slug: string | null }> = ({ slug }) => {
               <div className="tv-ticket-row">
                 <span className="tv-ticket-tag">SENHA</span>
                 <span className="tv-ticket-giant">{current.ticket}</span>
+                {current.preferential && (
+                  <span className="tv-pill is-preferencial">
+                    <Accessibility size={14} aria-hidden="true" /> Preferencial
+                  </span>
+                )}
               </div>
               <h1 className="tv-name-giant">{current.displayName}</h1>
               <div className="tv-room-strip">
@@ -569,7 +577,13 @@ export const TvPanelPage: React.FC<{ slug: string | null }> = ({ slug }) => {
                     </div>
                     <div className="tv-queue-right">
                       <span className="tv-queue-time">{formatHour(item.startsAt)}</span>
-                      <span className="tv-pill is-waiting">Aguardando</span>
+                      {item.preferential ? (
+                        <span className="tv-pill is-preferencial">
+                          <Accessibility size={12} aria-hidden="true" /> Preferencial
+                        </span>
+                      ) : (
+                        <span className="tv-pill is-waiting">Aguardando</span>
+                      )}
                     </div>
                   </div>
                 ))

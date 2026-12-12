@@ -49,6 +49,7 @@ import {
   type ServiceItem,
 } from "../lib/api";
 import { navigate } from "../lib/router";
+import { compararFila, esperaLongaNormal, minutosEsperando } from "../lib/fila-ordem";
 import { PatientDrawer360 } from "../components/PatientDrawer360";
 
 interface AdminAgendaProps {
@@ -545,9 +546,10 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
     // Sala de espera na grade de cards original, em ordem de horario.
     // Encaixe (kind fit_in ou demanda espontanea) aparece com selo.
     const ordered = activeToday;
-    // Ordem de atendimento de quem ja chegou, por profissional:
-    // preferenciais primeiro, depois a ordem dos horarios agendados,
-    // com a chegada como desempate.
+    // Ordem de atendimento de quem já chegou, por profissional, na ordem
+    // única da fila: risco (se houver), preferencial por critério, horário
+    // agendado e chegada como desempate. A mesma da Minha fila, da tela
+    // inicial e da TV.
     const chegou = activeToday.filter((a) => a.status === "waiting" || a.status === "called");
     const porProfissional = new Map<string, AppointmentItem[]>();
     for (const a of chegou) {
@@ -556,14 +558,12 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
     const posicaoNaFila = new Map<string, number>();
     const ordemChegada: AppointmentItem[] = [];
     for (const lista of porProfissional.values()) {
-      const ordenada = [...lista].sort((a, b) => {
-        const prefA = a.patient?.preferential ? 0 : 1;
-        const prefB = b.patient?.preferential ? 0 : 1;
-        if (prefA !== prefB) return prefA - prefB;
-        const porHorario = a.startsAt.localeCompare(b.startsAt);
-        if (porHorario !== 0) return porHorario;
-        return String(a.checkedInAt || "").localeCompare(String(b.checkedInAt || ""));
-      });
+      const ordenada = [...lista].sort((a, b) =>
+        compararFila(
+          { id: a.id, risk: a.risk, preferential: a.patient?.preferential, startsAt: a.startsAt, arrivedAt: a.checkedInAt },
+          { id: b.id, risk: b.risk, preferential: b.patient?.preferential, startsAt: b.startsAt, arrivedAt: b.checkedInAt },
+        ),
+      );
       ordenada.forEach((a, idx) => posicaoNaFila.set(a.id, idx + 1));
       ordemChegada.push(...ordenada);
     }
@@ -617,7 +617,10 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       await loadAgenda(true);
       onRefreshGlobal();
     } catch (err) {
+      // Aviso sóbrio do servidor (ex.: tela velha em atendimento encerrado)
+      // e a agenda recarrega para mostrar a fila de agora.
       showToast("erro", err instanceof Error ? err.message : "Não foi possível atualizar o horário.");
+      await loadAgenda(true);
     } finally {
       setBusyId(null);
     }
@@ -1092,10 +1095,16 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                       Preferencial{a.patient.preferentialReason ? ` · ${a.patient.preferentialReason}` : ""}
                     </span>
                   )}
+                  {esperaLongaNormal({ preferential: a.patient?.preferential, arrivedAt: a.checkedInAt }) && (
+                    <span className="ag-flag is-alerta" title="Paciente aguardando há mais de 40 minutos">
+                      <Clock size={12} strokeWidth={2} />
+                      esperando há {minutosEsperando(a.checkedInAt)} min
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
-            <small>Preferenciais primeiro, depois a ordem dos horários.</small>
+            <small>Risco primeiro, depois preferenciais, depois a ordem dos horários.</small>
           </div>
         )}
 
@@ -1161,6 +1170,13 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                         Preferencial{appt.patient.preferentialReason ? ` · ${appt.patient.preferentialReason}` : ""}
                       </span>
                     )}
+                    {(appt.status === "waiting" || appt.status === "called") &&
+                      esperaLongaNormal({ preferential: appt.patient?.preferential, arrivedAt: appt.checkedInAt }) && (
+                        <span className="ag-flag is-alerta" title="Paciente aguardando há mais de 40 minutos">
+                          <Clock size={13} strokeWidth={2} />
+                          esperando há {minutosEsperando(appt.checkedInAt)} min
+                        </span>
+                      )}
                     {pixPaid && (
                       <span className="ag-flag is-ok">
                         <ShieldCheck size={13} strokeWidth={2} />

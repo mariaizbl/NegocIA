@@ -2,6 +2,7 @@ import { FormaPagamento } from "../components/FormaPagamento";
 import { AssistenteIa } from "../components/AssistenteIa";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Accessibility,
   BellRing,
   CalendarPlus,
   Check,
@@ -19,6 +20,7 @@ import {
   Search,
   Stethoscope,
   Tv,
+  Undo2,
   UserMinus,
   UserPlus,
   Volume2,
@@ -38,6 +40,7 @@ import {
   type TarefaRecepcao,
 } from "../lib/api";
 import { navigate, useRoute } from "../lib/router";
+import { esperaLongaNormal } from "../lib/fila-ordem";
 import { nomeDaForma } from "../lib/pagamento";
 import { SPACES, canSeeClinical, type Access } from "../lib/spaces";
 import { ClinicStat } from "../components/ClinicStat";
@@ -64,6 +67,7 @@ const TASK_ICON: Record<TarefaRecepcao["kind"], React.ComponentType<{ size?: num
   encaminhamento: MessageSquareText,
   exame_entregar: FileCheck2,
   exame_retorno: CalendarPlus,
+  sinal_devolucao: Undo2,
 };
 
 const RISKS: Array<{ id: Exclude<Risk, "">; label: string; hint: string }> = [
@@ -118,7 +122,28 @@ export const AdminAtendimentos: React.FC<{
   const [filtro, setFiltro] = useState<Filtro>("clinica");
   const [mine, setMine] = useState(space === "profissional");
   const [now, setNow] = useState(() => Date.now());
-  const [addOpen, setAddOpen] = useState(false);
+  // Vindo da busca da tela inicial: /admin/atendimentos?encaixe=1&busca=Nome
+  // ou &paciente=<id>&nome=Nome abre direto o "Adicionar à fila" preenchido.
+  const [encaixeInicial] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("encaixe") !== "1") return null;
+    const pacienteId = q.get("paciente");
+    const nome = q.get("nome") || "";
+    return {
+      busca: q.get("busca") || nome,
+      paciente: pacienteId && nome ? { id: pacienteId, name: nome } : null,
+    };
+  });
+  const [addOpen, setAddOpen] = useState(Boolean(encaixeInicial) && desk && canAct.chegou);
+
+  useEffect(() => {
+    if (!encaixeInicial) return;
+    const url = new URL(window.location.href);
+    for (const p of ["encaixe", "busca", "paciente", "nome"]) url.searchParams.delete(p);
+    window.history.replaceState({}, "", url.pathname + url.search);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [escutaFor, setEscutaFor] = useState<FilaItem | null>(null);
   const [payFor, setPayFor] = useState<{ item: FilaItem | null; task: TarefaRecepcao | null; amountCents: number } | null>(null);
   const [caixa, setCaixa] = useState<CaixaHoje | null>(null);
@@ -170,7 +195,11 @@ export const AdminAtendimentos: React.FC<{
       if (ok) setToast(ok);
       await load();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Não deu certo.");
+      // Aviso sóbrio do servidor (ex.: tela velha em atendimento encerrado)
+      // e a fila recarrega para mostrar quem está esperando agora.
+      const msg = e instanceof Error ? e.message : "Não deu certo.";
+      await load();
+      setErr(msg);
     } finally {
       setBusy(null);
     }
@@ -440,6 +469,17 @@ export const AdminAtendimentos: React.FC<{
                           {i.service} · {i.professional.name}
                         </span>
                         {i.risk && <span className={`at-risk-tag r-${i.risk}`}>{RISK_LABEL[i.risk]}</span>}
+                        {i.patient?.preferential && (
+                          <span className="at-tag is-preferencial">
+                            <Accessibility size={12} aria-hidden="true" /> Preferencial
+                          </span>
+                        )}
+                        {esperaLongaNormal({ preferential: i.patient?.preferential, arrivedAt: i.arrivedAt }, now) &&
+                          (i.status === "waiting" || i.status === "called") && (
+                            <span className="at-tag is-warn" title="Paciente aguardando há mais de 40 minutos">
+                              <Clock3 size={12} aria-hidden="true" /> esperando há {espera(waitMin)}
+                            </span>
+                          )}
                         {i.escutaFeita && !clinical && <span className="at-tag">escuta feita</span>}
                         {needsEscuta && <span className="at-tag is-warn">aguarda escuta</span>}
                         {desk && pago && <span className="at-tag is-pago"><Check size={12} aria-hidden="true" /> pago</span>}
@@ -602,6 +642,8 @@ export const AdminAtendimentos: React.FC<{
                               <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/admin/agenda")}>
                                 Agendar
                               </button>
+                            ) : t.kind === "sinal_devolucao" && t.amountCents > 0 ? (
+                              <span className="at-task-amount">{formatCurrency(t.amountCents)}</span>
                             ) : null}
                             <button
                               type="button"
@@ -663,6 +705,7 @@ export const AdminAtendimentos: React.FC<{
       {addOpen && (
         <AddFilaModal
           context={context}
+          inicial={encaixeInicial || undefined}
           onClose={() => setAddOpen(false)}
           onDone={(name) => {
             setAddOpen(false);
@@ -738,10 +781,15 @@ const Sheet: React.FC<{ title: string; sub?: string; onClose: () => void; childr
   );
 };
 
-const AddFilaModal: React.FC<{ context: AdminContextResponse; onClose: () => void; onDone: (name: string) => void }> = ({ context, onClose, onDone }) => {
-  const [q, setQ] = useState("");
+const AddFilaModal: React.FC<{
+  context: AdminContextResponse;
+  inicial?: { busca?: string; paciente?: { id: string; name: string } | null };
+  onClose: () => void;
+  onDone: (name: string) => void;
+}> = ({ context, inicial, onClose, onDone }) => {
+  const [q, setQ] = useState(inicial?.busca || "");
   const [results, setResults] = useState<Array<{ id: string; name: string; phone: string }>>([]);
-  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(inicial?.paciente || null);
   const [novo, setNovo] = useState({ name: "", phone: "" });
   const [profId, setProfId] = useState(context.professionals[0]?.id || "");
   const [serviceId, setServiceId] = useState("");

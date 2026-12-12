@@ -3886,6 +3886,17 @@
 .cl-bk-paga-op.is-on { background: var(--cl-branco); box-shadow: inset 0 0 0 2px var(--cl-cor), 0 10px 20px -14px var(--cl-cor); }
 @media (max-width: 520px) { .cl-bk-paga { grid-template-columns: 1fr; } }
 
+/* Preferencial no agendamento: sim/não lado a lado, inclusive no celular */
+.cl-bk-simnao { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cl-bk-simnao-op {
+  min-height: 46px; padding: 10px 12px; text-align: center; cursor: pointer;
+  border-radius: var(--raio-controle); border: 0; background: var(--cl-suave); color: var(--cl-tinta);
+  font: inherit; font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--cl-borda); transition: box-shadow 140ms, background-color 140ms, transform 140ms;
+}
+.cl-bk-simnao-op:active { transform: scale(0.98); }
+.cl-bk-simnao-op.is-on { background: var(--cl-branco); box-shadow: inset 0 0 0 2px var(--cl-cor), 0 10px 20px -14px var(--cl-cor); }
+
 /* Aviso de privacidade no último passo do agendamento */
 .cl-bk-privacy { margin: 0 0 10px; font-size: 0.8rem; line-height: 1.45; opacity: 0.75; }
 .cl-bk-privacy a { color: inherit; text-decoration: underline; }

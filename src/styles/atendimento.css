@@ -35,6 +35,8 @@
 .drawer-360.is-page .p360-desfecho { padding-left: var(--sp-8, 32px); padding-right: var(--sp-8, 32px); }
 
 .at-wait { color: var(--tinta-3); font-size: 14px; }
+/* Selo de preferencial na Minha fila: sem mostrar o motivo. */
+.at-tag.is-preferencial { background: rgba(150, 117, 255, 0.18); color: var(--info); }
 .at-missing {
   display: flex;
   align-items: center;
