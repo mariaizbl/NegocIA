@@ -54,7 +54,7 @@ export interface BookingDrawerProps {
 type WizardStep = 1 | 2 | 3 | 4;
 
 const STEP_ITEMS: Array<{ id: WizardStep; short: string; label: string }> = [
-  { id: 1, short: "1", label: "Procedimento" },
+  { id: 1, short: "1", label: "Serviço" },
   { id: 2, short: "2", label: "Profissional" },
   { id: 3, short: "3", label: "Dia e hora" },
   { id: 4, short: "4", label: "Seus dados" },
@@ -219,6 +219,8 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
   const [chiefComplaint, setChiefComplaint] = useState<string>("");
   const [formError, setFormError] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
+  // Paciente pode escolher pagar tudo na clínica (dinheiro, cartão ou Pix), se a clínica deixar.
+  const [naClinica, setNaClinica] = useState(false);
 
   // Tela pos-agendamento
   const [bookedResult, setBookedResult] = useState<PublicBookResponse | null>(null);
@@ -226,11 +228,17 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
   const [confirmLinkCopied, setConfirmLinkCopied] = useState<boolean>(false);
 
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  const wasOpenRef = useRef<boolean>(false);
   const todayStr = useMemo(() => getSaoPauloTodayStr(), [open]);
 
-  // Inicializa o wizard ao abrir a gaveta
+  // Inicializa o wizard só ao abrir a gaveta (fechada -> aberta). Se rodar de
+  // novo com a gaveta aberta — ex.: a página recarrega serviços/profissionais
+  // depois do agendamento — ele apagava a confirmação e voltava ao passo 1,
+  // e o paciente achava que a consulta tinha sumido.
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
 
     const validService =
       initialServiceId && services.some((s) => s.id === initialServiceId)
@@ -244,6 +252,7 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
     setBookedResult(null);
     setPixCopied(false);
     setConfirmLinkCopied(false);
+    setNaClinica(false);
     setServiceQuery("");
     setFormError("");
     setConflictNotice("");
@@ -297,8 +306,6 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
     [professionals, selectedProfessionalId],
   );
 
-  // Paciente pode escolher pagar tudo na clínica (dinheiro, cartão ou Pix), se a clínica deixar.
-  const [naClinica, setNaClinica] = useState(false);
   const sinalDoServico = useMemo(() => {
     if (!selectedService) return 0;
     if (clinic.depositRequired === false) return 0;
@@ -397,10 +404,12 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
         : selectedProfessional.name;
     }
     const slotProfs = selectedSlot?.professionals;
-    if (slotProfs && slotProfs.length > 0) {
+    if (slotProfs && slotProfs.length === 1) {
       const first = slotProfs[0];
-      const base = first.roomName ? `${first.name} · ${first.roomName}` : first.name;
-      return slotProfs.length > 1 ? `${base} (+${slotProfs.length - 1} livre)` : base;
+      return first.roomName ? `${first.name} · ${first.roomName}` : first.name;
+    }
+    if (slotProfs && slotProfs.length > 1) {
+      return "Especialista disponível (a clínica confirma quem atende)";
     }
     return "Especialista disponível na unidade";
   }, [selectedProfessional, selectedSlot]);
@@ -572,11 +581,11 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
         <div className="cl-drawer-head">
           <div className="cl-booking-head-info">
             <span className="cl-booking-kicker">
-              {bookedResult ? "Reserva registrada na agenda" : clinic.name}
+              {bookedResult ? clinic.name : clinic.name}
             </span>
             <h2 id="cl-booking-title">
               {bookedResult
-                ? "Horário reservado"
+                ? "Consulta agendada"
                 : step === 1
                   ? "Escolha o procedimento"
                   : step === 2
@@ -1129,11 +1138,14 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
                   <CheckCircle2 size={24} strokeWidth={2.2} />
                 </span>
                 <div>
-                  <strong>
+                  <strong>Consulta agendada!</strong>
+                  <p>
                     {bookedResult.pix
-                      ? "Pré-reserva criada · pague o sinal Pix para blindar seu horário"
-                      : "Agendamento confirmado na agenda"}
-                  </strong>
+                      ? "Seu horário está reservado. Falta só pagar o sinal no Pix aqui embaixo para garantir a vaga — ele é abatido no dia."
+                      : naClinica && podePagarNaClinica
+                        ? "Seu horário está garantido. Você paga tudo na clínica, no dia da consulta."
+                        : "Seu horário está garantido. Guarde esta tela e chegue com 10 minutos de antecedência."}
+                  </p>
                   <p>
                     {bookedResult.patient.name} ·{" "}
                     {formatFriendlyDateTime(bookedResult.appointment.startsAt)}
@@ -1142,6 +1154,10 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
               </div>
 
               <div className="cl-bk-summary-card">
+                <div className="cl-bk-summary-row">
+                  <span>Paciente</span>
+                  <strong>{bookedResult.patient.name}</strong>
+                </div>
                 <div className="cl-bk-summary-row">
                   <span>Procedimento</span>
                   <strong>{bookedResult.service?.name || bookedResult.appointment.title}</strong>
@@ -1162,14 +1178,27 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
                     {bookedResult.appointment.durationMin} min)
                   </strong>
                 </div>
-                {clinic.address && (
+                {(clinic.address || clinic.city) && (
                   <div className="cl-bk-summary-row">
                     <span>Endereço</span>
                     <strong>
-                      <MapPin size={13} strokeWidth={2} aria-hidden="true" /> {clinic.address}
+                      <MapPin size={13} strokeWidth={2} aria-hidden="true" />{" "}
+                      {[clinic.address, [clinic.city, clinic.state].filter(Boolean).join("/")]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </strong>
                   </div>
                 )}
+                <div className="cl-bk-summary-row is-highlight">
+                  <span>Sinal</span>
+                  <strong>
+                    {bookedResult.pix
+                      ? `Pendente · ${formatCurrency(bookedResult.pix.amountCents)} no Pix (abatido no dia)`
+                      : naClinica && podePagarNaClinica
+                        ? "Pagar tudo na clínica, no dia"
+                        : "Sem sinal antecipado"}
+                  </strong>
+                </div>
               </div>
 
               {/* BLOCO PIX REAL EMVCo + QR CODE */}
@@ -1284,8 +1313,8 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
                         <CalendarCheck size={18} strokeWidth={2} />
                       </span>
                       <div>
-                        <strong>Confirmar ou reagendar 1-clique</strong>
-                        <span>Portal do paciente sem falar com recepção</span>
+                        <strong>Remarcar ou cancelar</strong>
+                        <span>Guarde este link: é por ele que você muda ou cancela</span>
                       </div>
                     </button>
                     <button

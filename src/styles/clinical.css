@@ -3889,3 +3889,26 @@
 /* Aviso de privacidade no último passo do agendamento */
 .cl-bk-privacy { margin: 0 0 10px; font-size: 0.8rem; line-height: 1.45; opacity: 0.75; }
 .cl-bk-privacy a { color: inherit; text-decoration: underline; }
+
+/* Agendamento no celular: toque confortável e sem zoom automático do iOS */
+@media (max-width: 640px) {
+  .cl-bk-field input,
+  .cl-bk-field textarea,
+  .cl-bk-search input {
+    font-size: 16px;
+    min-height: 52px;
+  }
+  .cl-slot-chip { min-height: 50px; font-size: 16px; }
+  .cl-bk-foot-row .cl-cta,
+  .cl-bk-foot-row .cl-sec { min-height: 54px; }
+  .cl-step-label { font-size: 11px; }
+  .cl-marca { min-width: 0; }
+  .cl-marca span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 42vw;
+  }
+  .cl-bk-success-badge { width: 48px; height: 48px; }
+  .cl-bk-success-hero strong { font-size: 19px; }
+}
