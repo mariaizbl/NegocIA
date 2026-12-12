@@ -15,6 +15,7 @@ import { createSusAdminRouter } from "./routes-sus.mjs";
 import { createWhatsAppAdminRouter, createWhatsAppWebhookRouter } from "./routes-whatsapp.mjs";
 import { createWhatsAppService } from "./whatsapp.mjs";
 import { createAiService } from "./ai.mjs";
+import { seedAgentesPadraoTodasClinicas } from "./agentes-padrao.mjs";
 import { createAtendimentoService } from "./atendimento.mjs";
 import { seedDatabase } from "./seed.mjs";
 import { createPrimeiroAcessoRouter, ensurePrimeiroAcessoSchema } from "./primeiro-acesso.mjs";
@@ -58,6 +59,14 @@ export function createApp({
   const wa = createWhatsAppService(db, { ...(whatsappDir ? { dataDir: whatsappDir } : {}), log: silent ? {} : console });
   const ai = createAiService(db, wa, { log: silent ? {} : console });
   const team = createAtendimentoService(db, wa, { ai });
+  // Pacote de agentes de WhatsApp pronto: clínicas sem nenhum agente ganham
+  // Nina, Caio, Otto e Bel. Eles só respondem quando a clínica ligar a IA
+  // (chave do Claude + WhatsApp oficial + resposta automática).
+  try {
+    seedAgentesPadraoTodasClinicas(db, ai, { log: silent ? {} : console });
+  } catch (err) {
+    (silent ? {} : console).error?.("[agentes-padrao] não semeou os agentes:", err?.message);
+  }
 
   const app = express();
   app.disable("x-powered-by");

@@ -237,18 +237,28 @@ export function createAtendimentoService(db, wa, { ai = null } = {}) {
       if (!cur) throw fail(404, "Setor não encontrado.", "NOT_FOUND");
       db.prepare("UPDATE wa_departments SET name = ?, color = ? WHERE id = ?").run(cleanName, validColor || cur.color, depId);
     } else {
-      depId = newId("dep");
-      const count = db.prepare("SELECT COUNT(*) AS n FROM wa_departments WHERE clinic_id = ?").get(clinicId).n;
-      const color = validColor || DEPARTMENT_COLORS[count % DEPARTMENT_COLORS.length];
-      const order = db.prepare("SELECT COALESCE(MAX(sort_order), 0) + 1 AS n FROM wa_departments WHERE clinic_id = ?").get(clinicId).n;
-      db.prepare("INSERT INTO wa_departments (id, clinic_id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
-        depId,
-        clinicId,
-        cleanName,
-        color,
-        order,
-        nowIso(),
-      );
+      // Sem dois setores com o mesmo nome na clínica: criar "Financeiro"
+      // quando ele já existe (ex.: criado junto com os agentes de IA)
+      // reusa o setor e só atualiza os membros.
+      const existente = db
+        .prepare("SELECT id FROM wa_departments WHERE clinic_id = ? AND name = ?")
+        .get(clinicId, cleanName);
+      if (existente) {
+        depId = existente.id;
+      } else {
+        depId = newId("dep");
+        const count = db.prepare("SELECT COUNT(*) AS n FROM wa_departments WHERE clinic_id = ?").get(clinicId).n;
+        const color = validColor || DEPARTMENT_COLORS[count % DEPARTMENT_COLORS.length];
+        const order = db.prepare("SELECT COALESCE(MAX(sort_order), 0) + 1 AS n FROM wa_departments WHERE clinic_id = ?").get(clinicId).n;
+        db.prepare("INSERT INTO wa_departments (id, clinic_id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+          depId,
+          clinicId,
+          cleanName,
+          color,
+          order,
+          nowIso(),
+        );
+      }
     }
     if (Array.isArray(memberIds)) {
       db.prepare("DELETE FROM wa_department_members WHERE department_id = ?").run(depId);
