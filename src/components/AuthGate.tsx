@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
-  CalendarCheck2,
   Eye,
   EyeOff,
   ExternalLink,
-  HeartHandshake,
-  MonitorPlay,
   Moon,
   Sun,
 } from "lucide-react";
@@ -15,6 +12,13 @@ import { navigate } from "../lib/router";
 import { NegocIALogo } from "./NegocIALogo";
 
 const MIN_PASSWORD_LENGTH = 10;
+
+/** Mensagem de abertura conforme o horario de quem esta entrando. */
+function greetingForHour(hour: number): string {
+  if (hour >= 5 && hour < 12) return "Bom dia! Vamos começar o dia bem?";
+  if (hour >= 12 && hour < 18) return "Boa tarde! Vamos seguir o dia bem?";
+  return "Boa noite! Vamos encerrar o dia bem?";
+}
 
 interface AuthGateProps {
   needsSetup: boolean;
@@ -55,6 +59,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState<false | "gestao" | "recepcao" | "enfermagem" | "medico" | "financeiro">(false);
   const [error, setError] = useState("");
+  // Esqueci minha senha: sem e-mail transacional ainda, o código aparece no log
+  // do servidor e o suporte entrega. A tela explica isso sem fingir envio.
+  const [mode, setMode] = useState<"login" | "forgot">("login");
+  const [codeRequested, setCodeRequested] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [notice, setNotice] = useState("");
 
   const strength = passwordStrengthLabel(password);
 
@@ -112,6 +124,67 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     }
   }
 
+  function openForgot() {
+    setError("");
+    setNotice("");
+    setCodeRequested(false);
+    setResetCode("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setMode("forgot");
+  }
+
+  function backToLogin() {
+    setError("");
+    setMode("login");
+  }
+
+  async function handleForgotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!email.trim()) {
+      setError("Informe o e-mail da sua conta.");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (!codeRequested) {
+        const res = await api.auth.forgotPassword({ email: email.trim() });
+        setNotice(res.message);
+        setCodeRequested(true);
+      } else {
+        if (!resetCode.trim()) {
+          setError("Digite o código que o suporte passou para você.");
+          return;
+        }
+        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+          setError(`A nova senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+          return;
+        }
+        if (newPassword !== confirmNewPassword) {
+          setError("As senhas digitadas nao coincidem.");
+          return;
+        }
+        await api.auth.resetPassword({
+          email: email.trim(),
+          code: resetCode.trim(),
+          newPassword,
+        });
+        setPassword("");
+        setNotice("Senha trocada. Entre com a nova senha.");
+        setMode("login");
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Nao foi possivel concluir a recuperacao. Tente novamente.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleDemoLogin(as?: "recepcao" | "enfermagem" | "medico" | "financeiro") {
     setError("");
     setDemoBusy(as || "gestao");
@@ -140,261 +213,320 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const greeting = greetingForHour(new Date().getHours());
+
   return (
     <div className="auth-stage">
-      <div className="auth-shell">
-        <aside className="auth-rail" aria-label="Resumo do NegocIA">
-          <div className="auth-rail-top">
-            <div className="auth-rail-brand">
-              <NegocIALogo size={34} />
-              <span className="fx-brand-name auth-rail-name">
-                Negoc<span className="fx-brand-ia">IA</span>
-              </span>
-            </div>
+      <main className="auth-card">
+        <button
+          type="button"
+          className="negocia-icon-btn auth-theme-toggle"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+          title={theme === "dark" ? "Tema claro" : "Tema escuro"}
+        >
+          {theme === "dark" ? <Sun size={18} strokeWidth={1.8} /> : <Moon size={18} strokeWidth={1.8} />}
+        </button>
 
-            <h1 className="auth-rail-title">
-              Sua clínica organizada, do agendamento ao retorno.
-            </h1>
+        <div className="auth-brand">
+          <NegocIALogo size={46} />
+          <span className="fx-brand-name auth-brand-name">
+            Negoc<span className="fx-brand-ia">IA</span>
+          </span>
+        </div>
 
-            <p className="auth-rail-desc">
-              Gestão e controle dos pacientes em um só lugar, para a recepção,
-              o consultório e o financeiro trabalharem no mesmo ritmo.
-            </p>
+        <div className="auth-head">
+          <p className="page-eyebrow">
+            {needsSetup ? "Instalação inicial" : mode === "forgot" ? "Recuperar acesso" : "Painel administrativo"}
+          </p>
+          <h1 className="auth-title">
+            {needsSetup
+              ? "Criar conta administradora."
+              : mode === "forgot"
+                ? "Esqueci minha senha."
+                : greeting}
+          </h1>
+          <p className="auth-sub">
+            {needsSetup
+              ? "Defina o responsável da instalação. Leva menos de 30 segundos."
+              : mode === "forgot"
+                ? "Ainda não enviamos e-mail de recuperação. O código aparece no log do servidor: peça ao suporte que administra a hospedagem e digite aqui."
+                : "Entre para cuidar da agenda, da recepção e dos pacientes da sua clínica, tudo organizado em um só lugar."}
+          </p>
+        </div>
 
-            <ul className="auth-rail-list">
-              <li>
-                <span className="auth-rail-ico">
-                  <CalendarCheck2 size={16} strokeWidth={2} />
-                </span>
-                <span>O paciente agenda pelo site, vê os horários livres e paga o sinal no Pix.</span>
-              </li>
-              <li>
-                <span className="auth-rail-ico">
-                  <MonitorPlay size={16} strokeWidth={2} />
-                </span>
-                <span>Fila da recepção organizada e painel de TV chamando o paciente.</span>
-              </li>
-              <li>
-                <span className="auth-rail-ico">
-                  <HeartHandshake size={16} strokeWidth={2} />
-                </span>
-                <span>Retorno marcado e recuperação de quem faltou ou parou no orçamento.</span>
-              </li>
-            </ul>
+        {error && (
+          <div className="auth-error" role="alert">
+            {error}
           </div>
-
-          <div className="auth-rail-art" aria-hidden="true">
-            <svg viewBox="0 0 340 250" role="presentation" focusable="false">
-              <circle cx="52" cy="52" r="30" className="auth-art-blob" />
-              <circle cx="298" cy="70" r="18" className="auth-art-blob" />
-              <circle cx="282" cy="150" r="8" className="auth-art-dot" />
-              <circle cx="44" cy="150" r="6" className="auth-art-dot" />
-              <g className="auth-art-plus">
-                <rect x="272" y="24" width="34" height="34" rx="10" />
-                <path d="M289 33v16M281 41h16" />
-              </g>
-              {/* pedestal */}
-              <path d="M62 198v18c0 14 48 26 108 26s108-12 108-26v-18" className="auth-art-pedestal-side" />
-              <ellipse cx="170" cy="198" rx="108" ry="25" className="auth-art-pedestal-top" />
-              <ellipse cx="170" cy="196" rx="82" ry="17" className="auth-art-pedestal-inner" />
-              {/* estetoscópio */}
-              <path d="M126 34c0 44 10 68 34 82" className="auth-art-tube" />
-              <path d="M214 34c0 44-10 68-34 82" className="auth-art-tube" />
-              <path d="M170 116v22c0 26 16 40 40 40 16 0 27-8 32-22" className="auth-art-tube" />
-              <circle cx="126" cy="30" r="9" className="auth-art-ear" />
-              <circle cx="214" cy="30" r="9" className="auth-art-ear" />
-              <circle cx="170" cy="118" r="10" className="auth-art-joint" />
-              <circle cx="246" cy="146" r="24" className="auth-art-chest" />
-              <circle cx="246" cy="146" r="14" className="auth-art-chest-inner" />
-              <circle cx="246" cy="146" r="5" className="auth-art-chest-dot" />
-              <path d="M84 176h34l8-14 12 26 9-12h30" className="auth-art-pulse" />
-            </svg>
+        )}
+        {notice && !error && (
+          <div className="auth-ok" role="status">
+            {notice}
           </div>
+        )}
 
-          <div className="auth-rail-foot">
-            <span>Agenda, recepção, prontuário e financeiro da clínica, juntos.</span>
-          </div>
-        </aside>
-
-        <main className="auth-form-pane">
-          <div className="auth-form-top">
-            <div>
-              <p className="page-eyebrow">
-                {needsSetup ? "Instalação inicial" : "Painel administrativo"}
-              </p>
-              <h2 className="auth-form-title">
-                {needsSetup ? "Criar conta administradora." : "Entrar na operação."}
-              </h2>
-              <p className="auth-form-sub">
-                {needsSetup
-                  ? "Defina o responsável da instalação. Leva menos de 30 segundos."
-                  : "Acesse o Raio-X, a Agenda Blindada, o CRM e o Radar SUS."}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="negocia-icon-btn"
-              onClick={onToggleTheme}
-              aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
-              title={theme === "dark" ? "Tema claro" : "Tema escuro"}
-            >
-              {theme === "dark" ? <Sun size={18} strokeWidth={1.8} /> : <Moon size={18} strokeWidth={1.8} />}
-            </button>
-          </div>
-
-          {error && (
-            <div className="auth-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            {needsSetup && setupTokenRequired && (
-              <div className="field">
-                <label className="field-label" htmlFor="auth-setup-token">
-                  Código de instalação
-                </label>
-                <input
-                  id="auth-setup-token"
-                  className="input"
-                  type="text"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="Aparece no log do servidor ao iniciar"
-                  value={setupToken}
-                  onChange={(e) => setSetupToken(e.target.value)}
-                  required
-                />
-                <span className="field-hint">
-                  Garante que só quem administra o servidor cria a conta dona.
-                </span>
-              </div>
-            )}
-
-            {needsSetup && (
-              <div className="field">
-                <label className="field-label" htmlFor="auth-name">
-                  Seu nome
-                </label>
-                <input
-                  id="auth-name"
-                  className="input"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Ex.: Dra. Helena Vilar"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-
+        {!needsSetup && mode === "forgot" ? (
+          <form className="auth-form" onSubmit={handleForgotSubmit} noValidate>
             <div className="field">
-              <label className="field-label" htmlFor="auth-email">
-                {needsSetup ? "E-mail de acesso" : "E-mail ou usuário"}
+              <label className="field-label" htmlFor="auth-forgot-email">
+                E-mail da sua conta
               </label>
               <input
-                id="auth-email"
+                id="auth-forgot-email"
                 className="input"
-                type={needsSetup ? "email" : "text"}
-                autoComplete={needsSetup ? "email" : "username"}
+                type="email"
+                autoComplete="email"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder={needsSetup ? "voce@suaclinica.com.br" : "Seu e-mail ou usuário"}
+                placeholder="voce@suaclinica.com.br"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
+              <span className="field-hint">
+                Funcionário pede a redefinição para a gestão. Este caminho é para quem é dona da conta.
+              </span>
             </div>
 
-            <div className="field">
-              <label className="field-label" htmlFor="auth-password">
-                Senha
-              </label>
-              <div className="auth-pwd-wrap">
-                <input
-                  id="auth-password"
-                  className="input"
-                  type={showPwd ? "text" : "password"}
-                  autoComplete={needsSetup ? "new-password" : "current-password"}
-                  placeholder={needsSetup ? `Mínimo de ${MIN_PASSWORD_LENGTH} caracteres` : "Digite sua senha"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  className="auth-pwd-toggle"
-                  onClick={() => setShowPwd((v) => !v)}
-                  aria-label={showPwd ? "Ocultar senha" : "Mostrar senha"}
-                >
-                  {showPwd ? <EyeOff size={18} strokeWidth={1.8} /> : <Eye size={18} strokeWidth={1.8} />}
-                </button>
-              </div>
-              {needsSetup && strength.text && (
-                <span className="field-hint">{strength.text}</span>
-              )}
-            </div>
+            {codeRequested && (
+              <>
+                <div className="field">
+                  <label className="field-label" htmlFor="auth-reset-code">
+                    Código de recuperação
+                  </label>
+                  <input
+                    id="auth-reset-code"
+                    className="input"
+                    type="text"
+                    autoComplete="one-time-code"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    placeholder="Ex.: ABCD-2345"
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value)}
+                    required
+                  />
+                  <span className="field-hint">Vale por 30 minutos e só pode ser usado uma vez.</span>
+                </div>
 
-            {needsSetup && (
-              <div className="field">
-                <label className="field-label" htmlFor="auth-password-confirm">
-                  Confirmar senha
-                </label>
-                <input
-                  id="auth-password-confirm"
-                  className="input"
-                  type={showPwd ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Repita a senha"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                />
-              </div>
+                <div className="field">
+                  <label className="field-label" htmlFor="auth-new-password">
+                    Nova senha
+                  </label>
+                  <div className="auth-pwd-wrap">
+                    <input
+                      id="auth-new-password"
+                      className="input"
+                      type={showPwd ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder={`Mínimo de ${MIN_PASSWORD_LENGTH} caracteres`}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-pwd-toggle"
+                      onClick={() => setShowPwd((v) => !v)}
+                      aria-label={showPwd ? "Ocultar senha" : "Mostrar senha"}
+                    >
+                      {showPwd ? <EyeOff size={18} strokeWidth={1.8} /> : <Eye size={18} strokeWidth={1.8} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label className="field-label" htmlFor="auth-new-password-confirm">
+                    Confirmar nova senha
+                  </label>
+                  <input
+                    id="auth-new-password-confirm"
+                    className="input"
+                    type={showPwd ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Repita a nova senha"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </>
             )}
 
-            <button
-              type="submit"
-              className="btn btn-primary btn-lg"
-              disabled={busy || Boolean(demoBusy)}
-            >
+            <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
               <span>
                 {busy
-                  ? needsSetup
-                    ? "Criando conta..."
-                    : "Entrando..."
-                  : needsSetup
-                    ? "Criar conta e abrir o NegocIA"
-                    : "Entrar com e-mail e senha"}
+                  ? codeRequested
+                    ? "Trocando a senha..."
+                    : "Gerando o código..."
+                  : codeRequested
+                    ? "Trocar a senha"
+                    : "Gerar código de recuperação"}
               </span>
               <ArrowRight size={18} strokeWidth={2} />
             </button>
+
+            <button type="button" className="auth-text-link" onClick={backToLogin}>
+              <span>Voltar para o login</span>
+            </button>
           </form>
+        ) : (
+        <form className="auth-form" onSubmit={handleSubmit} noValidate>
+          {needsSetup && setupTokenRequired && (
+            <div className="field">
+              <label className="field-label" htmlFor="auth-setup-token">
+                Código de instalação
+              </label>
+              <input
+                id="auth-setup-token"
+                className="input"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Aparece no log do servidor ao iniciar"
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+                required
+              />
+              <span className="field-hint">
+                Garante que só quem administra o servidor cria a conta dona.
+              </span>
+            </div>
+          )}
 
-          <p className="auth-legal">
-            Ao usar o NegocIA você concorda com os{" "}
-            <a href="/termos-de-uso.html" target="_blank" rel="noopener noreferrer">termos de uso</a> e o{" "}
-            <a href="/privacidade.html" target="_blank" rel="noopener noreferrer">aviso de privacidade</a>.
-          </p>
+          {needsSetup && (
+            <div className="field">
+              <label className="field-label" htmlFor="auth-name">
+                Seu nome
+              </label>
+              <input
+                id="auth-name"
+                className="input"
+                type="text"
+                autoComplete="name"
+                placeholder="Ex.: Dra. Helena Vilar"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+          )}
 
-          <div className="auth-links-row">
-            <a
-              className="auth-text-link"
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate("/");
-              }}
-            >
-              <ExternalLink size={15} strokeWidth={1.9} />
-              <span>Ver Landing Page pública</span>
-            </a>
+          <div className="field">
+            <label className="field-label" htmlFor="auth-email">
+              {needsSetup ? "E-mail de acesso" : "E-mail ou usuário"}
+            </label>
+            <input
+              id="auth-email"
+              className="input"
+              type={needsSetup ? "email" : "text"}
+              autoComplete={needsSetup ? "email" : "username"}
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={needsSetup ? "voce@suaclinica.com.br" : "Seu e-mail ou usuário"}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
           </div>
-        </main>
-      </div>
+
+          <div className="field">
+            <label className="field-label" htmlFor="auth-password">
+              Senha
+            </label>
+            <div className="auth-pwd-wrap">
+              <input
+                id="auth-password"
+                className="input"
+                type={showPwd ? "text" : "password"}
+                autoComplete={needsSetup ? "new-password" : "current-password"}
+                placeholder={needsSetup ? `Mínimo de ${MIN_PASSWORD_LENGTH} caracteres` : "Digite sua senha"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="auth-pwd-toggle"
+                onClick={() => setShowPwd((v) => !v)}
+                aria-label={showPwd ? "Ocultar senha" : "Mostrar senha"}
+              >
+                {showPwd ? <EyeOff size={18} strokeWidth={1.8} /> : <Eye size={18} strokeWidth={1.8} />}
+              </button>
+            </div>
+            {needsSetup && strength.text && (
+              <span className="field-hint">{strength.text}</span>
+            )}
+          </div>
+
+          {needsSetup && (
+            <div className="field">
+              <label className="field-label" htmlFor="auth-password-confirm">
+                Confirmar senha
+              </label>
+              <input
+                id="auth-password-confirm"
+                className="input"
+                type={showPwd ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="Repita a senha"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+            </div>
+          )}
+
+          {!needsSetup && (
+            <div className="auth-forgot-row">
+              <button type="button" className="auth-text-link" onClick={openForgot}>
+                <span>Esqueci minha senha</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg"
+            disabled={busy || Boolean(demoBusy)}
+          >
+            <span>
+              {busy
+                ? needsSetup
+                  ? "Criando conta..."
+                  : "Entrando..."
+                : needsSetup
+                  ? "Criar conta e abrir o NegocIA"
+                  : "Entrar com e-mail e senha"}
+            </span>
+            <ArrowRight size={18} strokeWidth={2} />
+          </button>
+
+        </form>
+        )}
+
+        <p className="auth-legal">
+          Ao usar o NegocIA você concorda com os{" "}
+          <a href="/termos-de-uso.html" target="_blank" rel="noopener noreferrer">termos de uso</a> e o{" "}
+          <a href="/privacidade.html" target="_blank" rel="noopener noreferrer">aviso de privacidade</a>.
+        </p>
+
+        <div className="auth-links-row">
+          <a
+            className="auth-text-link"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/");
+            }}
+          >
+            <ExternalLink size={15} strokeWidth={1.9} />
+            <span>Ver Landing Page pública</span>
+          </a>
+        </div>
+      </main>
     </div>
   );
 };

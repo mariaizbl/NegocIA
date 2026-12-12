@@ -1007,205 +1007,207 @@ html.sem-transicao *::after {
 }
 
 /* ==========================================================================
-   AUTHGATE — ACESSO E SETUP INICIAL EDITORIAL
+   AUTHGATE — LOGIN CENTRAL SOBRE O BANNER
+   Banner largo (recepcao a esquerda, medico a direita, centro livre) como
+   arte de fundo em tela cheia; formulario limpo em card de vidro no centro.
+   A largura do banner e limitada para nao cortar os personagens: o fundo
+   lilas da tela casa com as bordas da ilustracao, sem emenda visivel.
    ========================================================================== */
 
 .auth-stage {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  background-color: var(--fundo);
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--sp-6) var(--sp-4);
+  overflow-x: clip;
+  /* Cor das bordas da ilustracao: a faixa do banner some no fundo */
+  background-color: #f2eafd;
 }
 
-.auth-shell {
-  width: min(980px, 100%);
-  display: grid;
-  grid-template-columns: 5fr 7fr;
-  background-color: var(--superficie);
-  border: 1px solid var(--linha);
-  border-radius: var(--raio-gaveta);
-  overflow: hidden;
-  box-shadow: var(--sombra-elevada);
+.auth-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: url("/login-banner.webp") center center / min(112%, 210dvh) auto no-repeat;
 }
 
-.auth-rail {
+[data-theme="dark"] .auth-stage {
+  background: linear-gradient(180deg, #171233 0%, #100c26 55%, #0b0820 100%);
+}
+
+[data-theme="dark"] .auth-stage::before {
+  filter: brightness(0.72) saturate(0.92);
+}
+
+/* Funde as bordas de cima e de baixo do banner com o fundo da tela,
+   para a arte parecer tela cheia e nao uma faixa colada. */
+.auth-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #f2eafd 0%, transparent 31%, transparent 69%, #f2eafd 100%);
+}
+
+/* No escuro, alem da fusao, um veu para o card destacar do banner */
+[data-theme="dark"] .auth-stage::after {
+  background:
+    linear-gradient(180deg, #14102e 0%, transparent 38%, transparent 62%, #0d0a22 100%),
+    radial-gradient(90% 75% at 50% 50%, rgba(11, 8, 32, 0.18) 0%, rgba(11, 8, 32, 0.55) 100%);
+}
+
+.auth-card {
   position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(90% 60% at 85% 0%, rgba(255, 255, 255, 0.75) 0%, transparent 55%),
-    radial-gradient(80% 55% at 0% 100%, rgba(150, 117, 255, 0.35) 0%, transparent 60%),
-    linear-gradient(165deg, #e6e0fb 0%, #d5cdf6 52%, #c3b8f2 100%);
-  color: #1c2340;
-  padding: var(--sp-8);
+  width: min(432px, 100%);
+  padding: var(--sp-8) var(--sp-8) var(--sp-6);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: var(--sp-5);
+  border-radius: var(--raio-gaveta);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.87);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow:
+    0 30px 70px -28px rgba(76, 42, 180, 0.45),
+    0 12px 28px -16px rgba(76, 42, 180, 0.28);
+  color: var(--tinta-1);
 }
 
-[data-theme="dark"] .auth-rail {
-  background:
-    radial-gradient(90% 60% at 85% 0%, rgba(183, 156, 255, 0.28) 0%, transparent 55%),
-    radial-gradient(80% 55% at 0% 100%, rgba(108, 22, 255, 0.4) 0%, transparent 60%),
-    linear-gradient(165deg, #2b2154 0%, #241a4a 55%, #1b1440 100%);
-  color: #eef0fb;
+[data-theme="dark"] .auth-card {
+  border-color: rgba(183, 156, 255, 0.22);
+  background: rgba(19, 16, 42, 0.9);
+  box-shadow:
+    0 30px 70px -24px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 
-.auth-rail-top {
+/* Painel de "verificando sessao" (App) sobre o mesmo banner */
+.auth-stage .panel {
+  box-shadow: var(--sombra-flutuante);
+}
+
+.auth-theme-toggle {
+  position: absolute;
+  top: var(--sp-4);
+  right: var(--sp-4);
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(76, 55, 160, 0.16);
+}
+
+[data-theme="dark"] .auth-theme-toggle {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.auth-brand {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-}
-
-.auth-rail-brand {
-  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--sp-3);
+  /* Espaco para o reflexo espelhado do nome nao encostar no titulo */
+  margin-bottom: var(--sp-2);
 }
 
-.auth-rail-name {
-  font-size: 30px;
+/* Nome espelhado opcao 3: Negoc navy, IA violeta claro (efeito em negocia-ui) */
+.auth-brand-name {
+  font-size: 36px;
   line-height: 1;
 }
 
-.auth-rail-title {
-  font-size: var(--fs-2xl);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.12;
-  max-width: 15ch;
-}
-
-.auth-rail-desc {
-  font-size: var(--fs-base);
-  opacity: 0.82;
-  line-height: 1.55;
-  max-width: 38ch;
-}
-
-.auth-rail-list {
-  list-style: none;
+.auth-head {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
-}
-
-.auth-rail-list li {
-  display: flex;
   align-items: center;
-  gap: var(--sp-3);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.auth-rail-ico {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.72);
-  color: #5b21d6;
-  box-shadow: 0 6px 14px -8px rgba(60, 30, 140, 0.45);
-}
-
-[data-theme="dark"] .auth-rail-ico {
-  background: rgba(255, 255, 255, 0.12);
-  color: #cbb8ff;
-}
-
-.auth-rail-art {
-  width: min(320px, 100%);
-  margin: 0 auto;
-}
-
-.auth-rail-art svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.auth-art-blob { fill: rgba(255, 255, 255, 0.35); }
-.auth-art-dot { fill: rgba(108, 22, 255, 0.35); }
-.auth-art-plus rect { fill: rgba(255, 255, 255, 0.65); }
-.auth-art-plus path { stroke: #7c4dff; stroke-width: 4; stroke-linecap: round; fill: none; }
-.auth-art-pedestal-side { fill: #8f7fe8; }
-.auth-art-pedestal-top { fill: #b3a6f4; }
-.auth-art-pedestal-inner { fill: #c9bffb; }
-.auth-art-tube {
-  fill: none;
-  stroke: #232946;
-  stroke-width: 13;
-  stroke-linecap: round;
-}
-.auth-art-ear { fill: #111827; stroke: #d9d2f7; stroke-width: 4; }
-.auth-art-joint { fill: #3b4470; }
-.auth-art-chest { fill: #232946; }
-.auth-art-chest-inner { fill: #6c16ff; }
-.auth-art-chest-dot { fill: #e6e0fb; }
-.auth-art-pulse {
-  fill: none;
-  stroke: rgba(108, 22, 255, 0.55);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-[data-theme="dark"] .auth-art-blob { fill: rgba(255, 255, 255, 0.1); }
-[data-theme="dark"] .auth-art-plus rect { fill: rgba(255, 255, 255, 0.14); }
-[data-theme="dark"] .auth-art-pedestal-side { fill: #4c3a9e; }
-[data-theme="dark"] .auth-art-pedestal-top { fill: #6653c4; }
-[data-theme="dark"] .auth-art-pedestal-inner { fill: #7d68d8; }
-[data-theme="dark"] .auth-art-tube { stroke: #12172e; }
-[data-theme="dark"] .auth-art-pulse { stroke: rgba(203, 184, 255, 0.7); }
-
-.auth-rail-foot {
-  padding-top: var(--sp-4);
-  border-top: 1px solid rgba(28, 35, 64, 0.16);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  opacity: 0.78;
-}
-
-[data-theme="dark"] .auth-rail-foot {
-  border-top-color: rgba(255, 255, 255, 0.18);
-}
-
-.auth-form-pane {
-  padding: var(--sp-8);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--sp-5);
-}
-
-.auth-form-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--sp-2);
+  text-align: center;
 }
 
-.auth-form-title {
-  font-size: var(--fs-xl);
+.auth-title {
+  font-family: var(--fonte-titulo);
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.03em;
+  line-height: 1.18;
+  color: var(--tinta-1);
+  text-wrap: balance;
 }
 
-.auth-form-sub {
+.auth-sub {
   font-size: var(--fs-base);
+  line-height: 1.55;
   color: var(--tinta-2);
-  margin-top: var(--sp-1);
+  max-width: 38ch;
+  text-wrap: balance;
 }
 
 .auth-form {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+}
+
+.auth-card .input {
+  min-height: 48px;
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(76, 55, 160, 0.2);
+  color: var(--tinta-1);
+}
+
+.auth-card .input:hover {
+  border-color: rgba(76, 55, 160, 0.38);
+}
+
+.auth-card .input:focus,
+.auth-card .input:focus-visible {
+  background-color: #ffffff;
+  border-color: var(--acao);
+}
+
+[data-theme="dark"] .auth-card .input {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--tinta-1);
+}
+
+[data-theme="dark"] .auth-card .input:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+[data-theme="dark"] .auth-card .input:focus,
+[data-theme="dark"] .auth-card .input:focus-visible {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: var(--marca-ia);
+}
+
+.auth-card .btn-primary {
+  width: 100%;
+  min-height: 52px;
+  font-size: var(--fs-md);
+  box-shadow: 0 14px 28px -14px rgba(108, 22, 255, 0.65);
+}
+
+.auth-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--sp-2));
+}
+
+.auth-forgot-row .auth-text-link {
+  min-height: 32px;
+  font-size: var(--fs-sm);
+  color: var(--acao);
+}
+
+[data-theme="dark"] .auth-forgot-row .auth-text-link {
+  color: var(--marca-ia);
 }
 
 .auth-pwd-wrap {
@@ -1241,6 +1243,16 @@ html.sem-transicao *::after {
   font-weight: 600;
 }
 
+.auth-ok {
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--raio-controle);
+  background-color: var(--ok-suave);
+  border: 1px solid var(--ok-borda);
+  color: var(--ok);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
 .auth-demo-box {
   padding: var(--sp-4);
   border-radius: var(--raio-controle);
@@ -1259,14 +1271,25 @@ html.sem-transicao *::after {
   gap: 2px;
 }
 
+.auth-card .auth-legal {
+  margin: 0;
+  text-align: center;
+}
+
 .auth-links-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--sp-3);
   flex-wrap: wrap;
-  padding-top: var(--sp-2);
+  padding-top: var(--sp-3);
   border-top: 1px solid var(--linha);
+  font-size: var(--fs-sm);
+  color: var(--tinta-2);
+}
+
+.auth-links-row .auth-text-link {
+  min-height: 32px;
   font-size: var(--fs-sm);
   color: var(--tinta-2);
 }
@@ -1279,10 +1302,62 @@ html.sem-transicao *::after {
   font-weight: 700;
   text-decoration: none;
   color: var(--tinta-1);
+  /* Tambem usado como <button> (Esqueci minha senha / Voltar para o login). */
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
 .auth-text-link:hover {
   text-decoration: underline;
+}
+
+/* Celular e tablet em pe: banner vira faixa no topo (personagens inteiros,
+   sem recorte feio) e o card sobe por cima da base da faixa. O formulario
+   nunca fica escondido atras da arte. */
+@media (max-width: 640px), (max-width: 960px) and (orientation: portrait) {
+  .auth-stage {
+    align-items: flex-start;
+    padding: 0 var(--sp-4) var(--sp-6);
+  }
+
+  .auth-stage::before {
+    background-position: center top;
+    background-size: 100% auto;
+  }
+
+  /* Na faixa do topo nao ha fusao: ela cobriria os personagens */
+  .auth-stage::after {
+    background: none;
+  }
+
+  [data-theme="dark"] .auth-stage::after {
+    background: radial-gradient(90% 75% at 50% 50%, rgba(11, 8, 32, 0.18) 0%, rgba(11, 8, 32, 0.55) 100%);
+  }
+
+  .auth-card {
+    /* Altura da faixa = largura da tela / 3 (banner 3:1); o card cobre
+       so a base dela, deixando recepcao e medico visiveis acima. */
+    margin-top: calc(100vw / 3 - 16px);
+    padding: var(--sp-6) var(--sp-5) var(--sp-5);
+    gap: var(--sp-4);
+  }
+
+  .auth-brand-name {
+    font-size: 32px;
+  }
+
+  .auth-title {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .auth-card {
+    padding: var(--sp-6) var(--sp-4) var(--sp-5);
+  }
 }
 
 /* ==========================================================================
@@ -1398,14 +1473,6 @@ html.sem-transicao *::after {
     padding: var(--sp-4) var(--sp-4) var(--sp-10);
   }
 
-  .auth-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .auth-rail,
-  .auth-form-pane {
-    padding: var(--sp-6);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3996,13 +4063,6 @@ html.sem-transicao *::after {
 .auth-legal a { color: inherit; text-decoration: underline; }
 
 
-/* Logo completa da NegocIA no painel do login */
-.auth-rail-logo {
-  display: block;
-  height: 52px;
-  width: auto;
-  max-width: 100%;
-}
 
 /* Foco vindo da tela inicial: sombra roxa bem visivel no agendamento */
 .ag-event-card.is-foco,
