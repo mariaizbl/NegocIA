@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
-  Check,
+  CalendarCheck2,
   Eye,
   EyeOff,
   ExternalLink,
+  HeartHandshake,
+  MonitorPlay,
   Moon,
-  ShieldCheck,
   Sun,
 } from "lucide-react";
 import { api, ApiError, type AuthMeResponse } from "../lib/api";
 import { navigate } from "../lib/router";
+import { NegocIALogo } from "./NegocIALogo";
 
 const MIN_PASSWORD_LENGTH = 10;
 
@@ -144,40 +146,73 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         <aside className="auth-rail" aria-label="Resumo do NegocIA">
           <div className="auth-rail-top">
             <div className="auth-rail-brand">
-              <img className="auth-rail-logo" src="/logo-negocia-claro.png" alt="NegocIA" />
+              <NegocIALogo size={34} />
+              <span className="fx-brand-name auth-rail-name">
+                Negoc<span className="fx-brand-ia">IA</span>
+              </span>
             </div>
 
             <h1 className="auth-rail-title">
-              Cadeira cheia no particular. Zero glosa no SUS.
+              Sua clínica organizada, do agendamento ao retorno.
             </h1>
 
             <p className="auth-rail-desc">
-              Agenda blindada com sinal no Pix, CRM de orçamentos parados, prontuário CID-10/SIGTAP
-              e inteligência mensal DATASUS para credenciamento em Prefeituras.
+              Gestão e controle dos pacientes em um só lugar, para a recepção,
+              o consultório e o financeiro trabalharem no mesmo ritmo.
             </p>
 
             <ul className="auth-rail-list">
               <li>
-                <Check size={16} strokeWidth={2.2} style={{ flex: "none", marginTop: 2 }} />
-                <span>Sinal no Pix padrão BACEN gerado na hora do agendamento no site.</span>
+                <span className="auth-rail-ico">
+                  <CalendarCheck2 size={16} strokeWidth={2} />
+                </span>
+                <span>O paciente agenda pelo site, vê os horários livres e paga o sinal no Pix.</span>
               </li>
               <li>
-                <Check size={16} strokeWidth={2.2} style={{ flex: "none", marginTop: 2 }} />
-                <span>Radar de Recuperação com fila de no-show, orçamentos parados e retornos.</span>
+                <span className="auth-rail-ico">
+                  <MonitorPlay size={16} strokeWidth={2} />
+                </span>
+                <span>Fila da recepção organizada e painel de TV chamando o paciente.</span>
               </li>
               <li>
-                <Check size={16} strokeWidth={2.2} style={{ flex: "none", marginTop: 2 }} />
-                <span>Base oficial DATASUS/SIGTAP com diff mensal, anti-glosa e dossiê A4.</span>
+                <span className="auth-rail-ico">
+                  <HeartHandshake size={16} strokeWidth={2} />
+                </span>
+                <span>Retorno marcado e recuperação de quem faltou ou parou no orçamento.</span>
               </li>
             </ul>
           </div>
 
+          <div className="auth-rail-art" aria-hidden="true">
+            <svg viewBox="0 0 340 250" role="presentation" focusable="false">
+              <circle cx="52" cy="52" r="30" className="auth-art-blob" />
+              <circle cx="298" cy="70" r="18" className="auth-art-blob" />
+              <circle cx="282" cy="150" r="8" className="auth-art-dot" />
+              <circle cx="44" cy="150" r="6" className="auth-art-dot" />
+              <g className="auth-art-plus">
+                <rect x="272" y="24" width="34" height="34" rx="10" />
+                <path d="M289 33v16M281 41h16" />
+              </g>
+              {/* pedestal */}
+              <path d="M62 198v18c0 14 48 26 108 26s108-12 108-26v-18" className="auth-art-pedestal-side" />
+              <ellipse cx="170" cy="198" rx="108" ry="25" className="auth-art-pedestal-top" />
+              <ellipse cx="170" cy="196" rx="82" ry="17" className="auth-art-pedestal-inner" />
+              {/* estetoscópio */}
+              <path d="M126 34c0 44 10 68 34 82" className="auth-art-tube" />
+              <path d="M214 34c0 44-10 68-34 82" className="auth-art-tube" />
+              <path d="M170 116v22c0 26 16 40 40 40 16 0 27-8 32-22" className="auth-art-tube" />
+              <circle cx="126" cy="30" r="9" className="auth-art-ear" />
+              <circle cx="214" cy="30" r="9" className="auth-art-ear" />
+              <circle cx="170" cy="118" r="10" className="auth-art-joint" />
+              <circle cx="246" cy="146" r="24" className="auth-art-chest" />
+              <circle cx="246" cy="146" r="14" className="auth-art-chest-inner" />
+              <circle cx="246" cy="146" r="5" className="auth-art-chest-dot" />
+              <path d="M84 176h34l8-14 12 26 9-12h30" className="auth-art-pulse" />
+            </svg>
+          </div>
+
           <div className="auth-rail-foot">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <ShieldCheck size={14} strokeWidth={2} />
-              Sessão HttpOnly · senha scrypt · proteção anti-força-bruta
-            </span>
-            <span>Open-source MIT · roda 100% local em SQLite</span>
+            <span>Agenda, recepção, prontuário e financeiro da clínica, juntos.</span>
           </div>
         </aside>
 

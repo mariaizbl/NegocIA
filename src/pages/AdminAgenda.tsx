@@ -540,28 +540,9 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       (a) => a.status === "confirmed" || a.status === "scheduled",
     );
 
-    // Sala de espera em colunas lado a lado por horario exato: coluna
-    // 09:00, ao lado 09:30, ao lado 09:40... Cards do mesmo horario
-    // empilhados dentro da coluna. Encaixe (kind fit_in ou demanda
-    // espontanea) entra na coluna da hora dele, com selo.
+    // Sala de espera na grade de cards original, em ordem de horario.
+    // Encaixe (kind fit_in ou demanda espontanea) aparece com selo.
     const ordered = activeToday;
-    const byTime = new Map<string, AppointmentItem[]>();
-    for (const a of ordered) {
-      const raw = a.time || a.startsAt.slice(11, 16);
-      const match = raw.match(/\d{1,2}:\d{2}/);
-      const key = match
-        ? `${match[0].split(":")[0].padStart(2, "0")}:${match[0].split(":")[1]}`
-        : "00:00";
-      byTime.set(key, [...(byTime.get(key) || []), a]);
-    }
-    const groups = [...byTime.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([time, items]) => ({
-        time,
-        label: time,
-        items,
-        fitInCount: items.filter((a) => a.kind === "fit_in" || a.channel === "demanda").length,
-      }));
     // Ordem de atendimento de quem ja chegou, por profissional:
     // preferenciais primeiro, depois a ordem dos horarios agendados,
     // com a chegada como desempate.
@@ -587,7 +568,6 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
     ordemChegada.sort((a, b) => (posicaoNaFila.get(a.id) || 0) - (posicaoNaFila.get(b.id) || 0));
     return {
       ordered,
-      groups,
       posicaoNaFila,
       ordemChegada,
       calledCount: called.length,
@@ -1147,18 +1127,8 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
             </span>
           </div>
         ) : (
-          <div className="ag-wait-groups">
-            {waitingRoom.groups.map((group) => (
-              <section key={group.time} className="ag-wait-hour" aria-label={`Horário das ${group.label}`}>
-                <div className="ag-wait-hour-head">
-                  <span className="ag-wait-hour-label mono">{group.label}</span>
-                  <span className="ag-wait-hour-count">
-                    {group.items.length} paciente{group.items.length === 1 ? "" : "s"}
-                    {group.fitInCount > 0 && ` · ${group.fitInCount} encaixe${group.fitInCount === 1 ? "" : "s"}`}
-                  </span>
-                </div>
-                <div className="ag-waiting-strip">
-            {group.items.map((appt) => {
+          <div className="ag-waiting-strip">
+            {waitingRoom.ordered.map((appt) => {
               const st = STATUS_META[appt.status] || STATUS_META.scheduled;
               const isBusy = busyId === appt.id;
               const pixPending = !consultorio && appt.depositCents > 0 && appt.depositStatus === "pending";
@@ -1373,9 +1343,6 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                 </article>
               );
             })}
-                </div>
-              </section>
-            ))}
           </div>
         )}
       </section>

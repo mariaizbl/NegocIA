@@ -1031,13 +1031,26 @@ html.sem-transicao *::after {
 }
 
 .auth-rail {
-  background: radial-gradient(120% 80% at 0% 0%, #2a1466 0%, transparent 55%), linear-gradient(160deg, #080d32 0%, #151d56 100%);
-  color: var(--acao-texto);
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 60% at 85% 0%, rgba(255, 255, 255, 0.75) 0%, transparent 55%),
+    radial-gradient(80% 55% at 0% 100%, rgba(150, 117, 255, 0.35) 0%, transparent 60%),
+    linear-gradient(165deg, #e6e0fb 0%, #d5cdf6 52%, #c3b8f2 100%);
+  color: #1c2340;
   padding: var(--sp-8);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--sp-6);
+  gap: var(--sp-5);
+}
+
+[data-theme="dark"] .auth-rail {
+  background:
+    radial-gradient(90% 60% at 85% 0%, rgba(183, 156, 255, 0.28) 0%, transparent 55%),
+    radial-gradient(80% 55% at 0% 100%, rgba(108, 22, 255, 0.4) 0%, transparent 60%),
+    linear-gradient(165deg, #2b2154 0%, #241a4a 55%, #1b1440 100%);
+  color: #eef0fb;
 }
 
 .auth-rail-top {
@@ -1050,32 +1063,26 @@ html.sem-transicao *::after {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-3);
-  font-size: var(--fs-lg);
-  font-weight: 800;
-  letter-spacing: -0.03em;
 }
 
-.auth-rail-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--raio-controle);
-  background-color: var(--acao-texto);
-  color: var(--acao);
-  display: grid;
-  place-items: center;
+.auth-rail-name {
+  font-size: 30px;
+  line-height: 1;
 }
 
 .auth-rail-title {
   font-size: var(--fs-2xl);
   font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  max-width: 15ch;
 }
 
 .auth-rail-desc {
   font-size: var(--fs-base);
-  opacity: 0.84;
-  line-height: 1.5;
+  opacity: 0.82;
+  line-height: 1.55;
+  max-width: 38ch;
 }
 
 .auth-rail-list {
@@ -1087,21 +1094,85 @@ html.sem-transicao *::after {
 
 .auth-rail-list li {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-3);
   font-size: var(--fs-sm);
+  font-weight: 600;
   line-height: 1.45;
-  opacity: 0.92;
 }
 
+.auth-rail-ico {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.72);
+  color: #5b21d6;
+  box-shadow: 0 6px 14px -8px rgba(60, 30, 140, 0.45);
+}
+
+[data-theme="dark"] .auth-rail-ico {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbb8ff;
+}
+
+.auth-rail-art {
+  width: min(320px, 100%);
+  margin: 0 auto;
+}
+
+.auth-rail-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.auth-art-blob { fill: rgba(255, 255, 255, 0.35); }
+.auth-art-dot { fill: rgba(108, 22, 255, 0.35); }
+.auth-art-plus rect { fill: rgba(255, 255, 255, 0.65); }
+.auth-art-plus path { stroke: #7c4dff; stroke-width: 4; stroke-linecap: round; fill: none; }
+.auth-art-pedestal-side { fill: #8f7fe8; }
+.auth-art-pedestal-top { fill: #b3a6f4; }
+.auth-art-pedestal-inner { fill: #c9bffb; }
+.auth-art-tube {
+  fill: none;
+  stroke: #232946;
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+.auth-art-ear { fill: #111827; stroke: #d9d2f7; stroke-width: 4; }
+.auth-art-joint { fill: #3b4470; }
+.auth-art-chest { fill: #232946; }
+.auth-art-chest-inner { fill: #6c16ff; }
+.auth-art-chest-dot { fill: #e6e0fb; }
+.auth-art-pulse {
+  fill: none;
+  stroke: rgba(108, 22, 255, 0.55);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-theme="dark"] .auth-art-blob { fill: rgba(255, 255, 255, 0.1); }
+[data-theme="dark"] .auth-art-plus rect { fill: rgba(255, 255, 255, 0.14); }
+[data-theme="dark"] .auth-art-pedestal-side { fill: #4c3a9e; }
+[data-theme="dark"] .auth-art-pedestal-top { fill: #6653c4; }
+[data-theme="dark"] .auth-art-pedestal-inner { fill: #7d68d8; }
+[data-theme="dark"] .auth-art-tube { stroke: #12172e; }
+[data-theme="dark"] .auth-art-pulse { stroke: rgba(203, 184, 255, 0.7); }
+
 .auth-rail-foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
   padding-top: var(--sp-4);
-  border-top: 1px solid var(--linha-forte);
+  border-top: 1px solid rgba(28, 35, 64, 0.16);
   font-size: var(--fs-xs);
-  opacity: 0.8;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+[data-theme="dark"] .auth-rail-foot {
+  border-top-color: rgba(255, 255, 255, 0.18);
 }
 
 .auth-form-pane {
@@ -2458,57 +2529,7 @@ html.sem-transicao *::after {
   font-size: var(--fs-sm);
 }
 
-/* Sala de espera estilo Kanban por horario exato, secoes empilhadas:
-   09:00 em cima, 09:30 embaixo, 09:40 embaixo, sem rolagem horizontal. */
-.ag-wait-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  max-width: 100%;
-  min-width: 0;
-}
-
-.ag-wait-hour {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  min-width: 0;
-  padding: var(--sp-3);
-  border: 1px solid var(--linha);
-  border-radius: var(--raio-md, var(--raio-sm));
-  background-color: var(--superficie);
-}
-
-.ag-wait-hour:nth-child(3n + 2) {
-  background-color: color-mix(in srgb, var(--superficie) 92%, var(--marca-ia) 8%);
-}
-
-.ag-wait-hour:nth-child(3n) {
-  background-color: color-mix(in srgb, var(--superficie) 94%, var(--info) 6%);
-}
-
-.ag-wait-hour-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--linha);
-}
-
-.ag-wait-hour-label {
-  font-size: var(--fs-md);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--tinta-1);
-}
-
-.ag-wait-hour-count {
-  font-size: var(--fs-xs);
-  color: var(--tinta-2);
-  text-align: right;
-}
-
+/* Sala de espera: grade de cards original, sem agrupamento por horario. */
 .ag-waiting-strip {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
