@@ -91,6 +91,10 @@
   --fonte-marca: "Plus Jakarta Sans Local", "Manrope Variable", "Manrope", ui-rounded, system-ui, sans-serif;
   --marca-nome: #111827;
   --marca-ia: #9675ff;
+  /* Efeito vidro/espelho do nome: faixa de luz e reflexo suave */
+  --marca-nome-brilho: #6f83a8;
+  --marca-ia-brilho: #cbb8ff;
+  --marca-reflexo: rgba(17, 24, 39, 0.22);
   /* Ilustracoes proprias (medico e mascote da tela inicial) */
   --ilustra-pele: #f2c9a4;
   --ilustra-cabelo: #2b2440;
@@ -237,6 +241,9 @@
   --info-suave: #172346;
   --marca-nome: #f2f3fa;
   --marca-ia: #b79cff;
+  --marca-nome-brilho: #aebadd;
+  --marca-ia-brilho: #f0e9ff;
+  --marca-reflexo: rgba(255, 255, 255, 0.16);
   --info-borda: #26386b;
 
   --pastel-menta: #163325;

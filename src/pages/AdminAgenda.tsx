@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Accessibility,
   AlertTriangle,
   Ban,
   Calendar,
@@ -12,6 +13,7 @@ import {
   Copy,
   ExternalLink,
   FileCheck2,
+  ListOrdered,
   Lock,
   MessageCircle,
   Eye,
@@ -250,8 +252,19 @@ const BLOCK_PRESETS = [
 
 export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, initialProfessionalId, consultorio = false }) => {
   const todayStr = useMemo(() => getSaoPauloTodayStr(), []);
+  // Atalho da tela inicial: /admin/agenda?foco=<agendamento>&data=YYYY-MM-DD
+  const focoInicial = useMemo(() => {
+    if (typeof window === "undefined") return { id: null as string | null, data: null as string | null };
+    const q = new URLSearchParams(window.location.search);
+    const data = q.get("data");
+    return {
+      id: q.get("foco"),
+      data: data && /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : null,
+    };
+  }, []);
+  const [focusId, setFocusId] = useState<string | null>(focoInicial.id);
   const [viewMode, setViewMode] = useState<ViewMode>("day");
-  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [selectedDate, setSelectedDate] = useState<string>(focoInicial.data || todayStr);
   const [selectedProfId, setSelectedProfId] = useState<string>(initialProfessionalId || "all");
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -381,6 +394,37 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
     void loadAgenda(false);
   }, [loadAgenda, ctx.clinic.id]);
 
+  // Foco vindo da tela inicial: rola ate o agendamento e destaca em roxo
+  // por alguns segundos, para a pessoa nao se perder na grade.
+  useEffect(() => {
+    if (!focusId || loading) return;
+    const alvo =
+      agendaData?.appointments.find((a) => a.id === focusId) ||
+      todayQueue.find((a) => a.id === focusId);
+    if (alvo && alvo.date !== selectedDate) {
+      setViewMode("day");
+      setSelectedDate(alvo.date);
+      return;
+    }
+    const el = document.querySelector<HTMLElement>(`[data-appt-id="${CSS.escape(focusId)}"]`);
+    if (!el) return;
+    const t = window.setTimeout(() => {
+      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    }, 120);
+    const limpar = window.setTimeout(() => {
+      setFocusId(null);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("foco");
+      url.searchParams.delete("data");
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }, 5000);
+    return () => {
+      window.clearTimeout(t);
+      window.clearTimeout(limpar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, loading, agendaData, selectedDate]);
+
   // Auto-refresh silencioso a cada 45s para manter Sala de Espera viva
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -496,27 +540,56 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       (a) => a.status === "confirmed" || a.status === "scheduled",
     );
 
-    // Sala de espera organizada por faixa de hora: linha das 09h, depois
-    // 10h, 11h... Dentro da hora, ordem do horario. Encaixe (kind fit_in
-    // ou demanda espontanea) entra na faixa da hora dele, com selo.
+    // Sala de espera em colunas lado a lado por horario exato: coluna
+    // 09:00, ao lado 09:30, ao lado 09:40... Cards do mesmo horario
+    // empilhados dentro da coluna. Encaixe (kind fit_in ou demanda
+    // espontanea) entra na coluna da hora dele, com selo.
     const ordered = activeToday;
-    const byHour = new Map<number, AppointmentItem[]>();
+    const byTime = new Map<string, AppointmentItem[]>();
     for (const a of ordered) {
-      const hour = Number((a.time || a.startsAt.slice(11, 16)).slice(0, 2));
-      const key = Number.isFinite(hour) ? hour : 0;
-      byHour.set(key, [...(byHour.get(key) || []), a]);
+      const raw = a.time || a.startsAt.slice(11, 16);
+      const match = raw.match(/\d{1,2}:\d{2}/);
+      const key = match
+        ? `${match[0].split(":")[0].padStart(2, "0")}:${match[0].split(":")[1]}`
+        : "00:00";
+      byTime.set(key, [...(byTime.get(key) || []), a]);
     }
-    const groups = [...byHour.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([hour, items]) => ({
-        hour,
-        label: `${String(hour).padStart(2, "0")}h`,
+    const groups = [...byTime.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([time, items]) => ({
+        time,
+        label: time,
         items,
         fitInCount: items.filter((a) => a.kind === "fit_in" || a.channel === "demanda").length,
       }));
+    // Ordem de atendimento de quem ja chegou, por profissional:
+    // preferenciais primeiro, depois a ordem dos horarios agendados,
+    // com a chegada como desempate.
+    const chegou = activeToday.filter((a) => a.status === "waiting" || a.status === "called");
+    const porProfissional = new Map<string, AppointmentItem[]>();
+    for (const a of chegou) {
+      porProfissional.set(a.professionalId, [...(porProfissional.get(a.professionalId) || []), a]);
+    }
+    const posicaoNaFila = new Map<string, number>();
+    const ordemChegada: AppointmentItem[] = [];
+    for (const lista of porProfissional.values()) {
+      const ordenada = [...lista].sort((a, b) => {
+        const prefA = a.patient?.preferential ? 0 : 1;
+        const prefB = b.patient?.preferential ? 0 : 1;
+        if (prefA !== prefB) return prefA - prefB;
+        const porHorario = a.startsAt.localeCompare(b.startsAt);
+        if (porHorario !== 0) return porHorario;
+        return String(a.checkedInAt || "").localeCompare(String(b.checkedInAt || ""));
+      });
+      ordenada.forEach((a, idx) => posicaoNaFila.set(a.id, idx + 1));
+      ordemChegada.push(...ordenada);
+    }
+    ordemChegada.sort((a, b) => (posicaoNaFila.get(a.id) || 0) - (posicaoNaFila.get(b.id) || 0));
     return {
       ordered,
       groups,
+      posicaoNaFila,
+      ordemChegada,
       calledCount: called.length,
       waitingCount: waiting.length,
       inProgressCount: inProgress.length,
@@ -563,6 +636,26 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       onRefreshGlobal();
     } catch (err) {
       showToast("erro", err instanceof Error ? err.message : "Não foi possível atualizar o horário.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const togglePreferential = async (appt: AppointmentItem) => {
+    if (!appt.patient) return;
+    setBusyId(appt.id);
+    try {
+      await api.admin.setPreferential(appt.id, !appt.patient.preferentialManual);
+      showToast(
+        "ok",
+        !appt.patient.preferentialManual
+          ? `${appt.patient.name} marcado como preferencial.`
+          : `${appt.patient.name} não é mais preferencial manual.`,
+      );
+      await loadAgenda(true);
+      onRefreshGlobal();
+    } catch (err) {
+      showToast("erro", err instanceof ApiError ? err.message : "Não foi possível marcar preferencial.");
     } finally {
       setBusyId(null);
     }
@@ -1018,6 +1111,32 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
           </button>
         </div>
 
+        {waitingRoom.ordemChegada.length > 0 && (
+          <div className="ag-ordem" aria-label="Ordem de atendimento de quem já chegou">
+            <span className="ag-ordem-titulo">
+              <ListOrdered size={15} strokeWidth={2} aria-hidden="true" />
+              Ordem de atendimento
+            </span>
+            <ol className="ag-ordem-lista">
+              {waitingRoom.ordemChegada.map((a) => (
+                <li key={a.id} className={a.patient?.preferential ? "is-preferencial" : ""}>
+                  <strong>{waitingRoom.posicaoNaFila.get(a.id)}º</strong>
+                  <span>{a.patient?.name || a.title}</span>
+                  <span className="mono">{a.time}</span>
+                  {!consultorio && a.professional?.name && <small>{a.professional.name}</small>}
+                  {a.patient?.preferential && (
+                    <span className="ag-flag is-preferencial">
+                      <Accessibility size={12} strokeWidth={2} />
+                      Preferencial{(a.patient.age ?? 0) >= 60 ? " · 60+" : ""}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <small>Preferenciais primeiro, depois a ordem dos horários.</small>
+          </div>
+        )}
+
         {waitingRoom.ordered.length === 0 ? (
           <div className="ag-waiting-empty">
             <Clock size={18} strokeWidth={1.8} />
@@ -1030,7 +1149,7 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
         ) : (
           <div className="ag-wait-groups">
             {waitingRoom.groups.map((group) => (
-              <section key={group.hour} className="ag-wait-hour" aria-label={`Horário das ${group.label}`}>
+              <section key={group.time} className="ag-wait-hour" aria-label={`Horário das ${group.label}`}>
                 <div className="ag-wait-hour-head">
                   <span className="ag-wait-hour-label mono">{group.label}</span>
                   <span className="ag-wait-hour-count">
@@ -1046,7 +1165,7 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
               const pixPaid = !consultorio && appt.depositCents > 0 && appt.depositStatus === "paid";
 
               return (
-                <article key={appt.id} className={`ag-wait-item is-${appt.status}${appt.kind === "fit_in" || appt.channel === "demanda" ? " is-fit-in" : ""}`}>
+                <article key={appt.id} data-appt-id={appt.id} className={`ag-wait-item is-${appt.status}${appt.kind === "fit_in" || appt.channel === "demanda" ? " is-fit-in" : ""}${focusId === appt.id ? " is-foco" : ""}`}>
                   <div className="ag-wait-top">
                     <button
                       type="button"
@@ -1076,6 +1195,18 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                       <span className="ag-flag is-encaixe">
                         <CalendarClock size={13} strokeWidth={2} />
                         Encaixe
+                      </span>
+                    )}
+                    {waitingRoom.posicaoNaFila.has(appt.id) && (
+                      <span className="ag-flag is-ordem">
+                        <ListOrdered size={13} strokeWidth={2} />
+                        {waitingRoom.posicaoNaFila.get(appt.id)}º na fila
+                      </span>
+                    )}
+                    {appt.patient?.preferential && (
+                      <span className="ag-flag is-preferencial">
+                        <Accessibility size={13} strokeWidth={2} />
+                        Preferencial{(appt.patient.age ?? 0) >= 60 ? " · 60+" : ""}
                       </span>
                     )}
                     {pixPaid && (
@@ -1209,6 +1340,22 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                       </button>
                     )}
 
+                    {appt.patient && (
+                      <button
+                        type="button"
+                        className={`ag-step-btn${appt.patient.preferentialManual ? " is-preferencial-on" : ""}`}
+                        disabled={isBusy}
+                        onClick={() => void togglePreferential(appt)}
+                        title={
+                          appt.patient.preferentialManual
+                            ? "Desmarcar preferencial manual"
+                            : "Marcar paciente como preferencial"
+                        }
+                      >
+                        <Accessibility size={14} strokeWidth={2} />
+                        <span>Preferencial</span>
+                      </button>
+                    )}
                     {pixPending && (
                       <button
                         type="button"
@@ -1478,7 +1625,8 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                             <button
                               key={appt.id}
                               type="button"
-                              className={`ag-event-card is-${appt.status} ${isBlock ? "is-block" : ""} ${risk ? "has-risk" : ""} ${compact ? "is-compact" : ""}`}
+                              data-appt-id={appt.id}
+                              className={`ag-event-card is-${appt.status} ${isBlock ? "is-block" : ""} ${risk ? "has-risk" : ""} ${compact ? "is-compact" : ""} ${focusId === appt.id ? "is-foco" : ""}`}
                               style={computeCardStyle(appt)}
                               onClick={() => openDetailDrawer(appt)}
                               title={`${appt.time} · ${appt.durationMin} min · ${nome}${servico ? ` · ${servico}` : ""}`}
@@ -1506,6 +1654,16 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                                           title="Sinal Pix pendente"
                                         >
                                           <ShieldAlert size={11} /> Pix pend.
+                                        </span>
+                                      )}
+                                      {waitingRoom.posicaoNaFila.has(appt.id) && (
+                                        <span className="ag-mini-badge is-ordem" title="Posição na fila de quem já chegou">
+                                          {waitingRoom.posicaoNaFila.get(appt.id)}º
+                                        </span>
+                                      )}
+                                      {appt.patient?.preferential && (
+                                        <span className="ag-mini-badge is-preferencial" title="Paciente preferencial">
+                                          <Accessibility size={11} /> Pref.
                                         </span>
                                       )}
                                       {!consultorio && risk && !pixPending && (
@@ -1566,7 +1724,8 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                         <button
                           key={appt.id}
                           type="button"
-                          className={`ag-mob-card is-${appt.status} ${isBlock ? "is-block" : ""}`}
+                          data-appt-id={appt.id}
+                          className={`ag-mob-card is-${appt.status} ${isBlock ? "is-block" : ""} ${focusId === appt.id ? "is-foco" : ""}`}
                           onClick={() => openDetailDrawer(appt)}
                         >
                           <div className="ag-mob-left">

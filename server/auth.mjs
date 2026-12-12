@@ -309,6 +309,7 @@ export function isAllowedByAccess(req) {
   if (a.has("gestao") || a.has("suporte")) return true;
 
   if (path === "/context") return m === "GET";
+  if (path === "/clima") return m === "GET";
   if (path === "/overview") return m === "GET" && F;
   // Fila, tarefas, exames e anexos: o roteador de atendimento confere acesso por acao.
   if (/^\/(fila|tarefas|exames|anexos)(\/|$)/.test(path)) return R || clinical;
@@ -324,6 +325,7 @@ export function isAllowedByAccess(req) {
     if (R) return true;
     if (/\/call-tv$/.test(path)) return m === "POST" && clinical;
     if (/\/(status|checkin)$/.test(path)) return m === "POST" && clinical;
+    if (/\/preferential$/.test(path)) return m === "POST" && clinical;
     if (/\/confirm-deposit$/.test(path)) return m === "POST" && F;
     if (/\/payer$/.test(path)) return m === "PUT" && F;
     return m === "GET" && (clinical || F);

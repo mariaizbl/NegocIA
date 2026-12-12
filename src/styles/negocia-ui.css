@@ -137,6 +137,41 @@ h3,
   color: var(--marca-ia);
 }
 
+/* Nome com efeito vidro/espelho: faixa de luz sobre as letras e
+   reflexo suave abaixo, mantendo Negoc navy e IA violeta claro. */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .fx-brand-name {
+    background-image: linear-gradient(
+      115deg,
+      var(--marca-nome) 0%,
+      var(--marca-nome) 36%,
+      var(--marca-nome-brilho) 49%,
+      var(--marca-nome) 62%,
+      var(--marca-nome) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 1px 1px rgba(17, 24, 39, 0.16));
+    -webkit-box-reflect: below 0
+      linear-gradient(transparent 60%, var(--marca-reflexo));
+  }
+
+  .fx-brand-ia {
+    background-image: linear-gradient(
+      115deg,
+      var(--marca-ia) 0%,
+      var(--marca-ia) 30%,
+      var(--marca-ia-brilho) 50%,
+      var(--marca-ia) 70%,
+      var(--marca-ia) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
 /* Botoes de icone da lateral */
 .px-icon-btn {
   display: inline-grid;

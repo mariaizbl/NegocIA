@@ -710,7 +710,7 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
         phone: "5511964129905",
         email: "thiago.sampaio@email.com",
         cpf: "304.511.889-63",
-        birth_date: "1986-05-14",
+        birth_date: "1958-05-14",
         stage: "avaliado",
         estimated_value_cents: 185000,
         source: "google",

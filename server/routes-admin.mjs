@@ -300,6 +300,18 @@ function formatProposal(row, baseOrigin = "") {
   };
 }
 
+/** Idade a partir da data de nascimento cadastrada; null sem data confiavel. */
+function idadeDoPaciente(birthDate) {
+  if (!birthDate) return null;
+  const nasc = new Date(`${String(birthDate).slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(nasc.getTime())) return null;
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - nasc.getFullYear();
+  const m = hoje.getMonth() - nasc.getMonth();
+  if (m < 0 || (m === 0 && hoje.getDate() < nasc.getDate())) idade -= 1;
+  return idade >= 0 && idade <= 130 ? idade : null;
+}
+
 function formatAppointmentRow(row, baseOrigin = "", clinicName = "") {
   const confirmPath = row.confirm_token ? `/confirmar/${row.confirm_token}` : null;
   const triagePath = row.triage_token ? `/triagem/${row.triage_token}` : null;
@@ -371,6 +383,11 @@ function formatAppointmentRow(row, baseOrigin = "", clinicName = "") {
           email: row.patient_email || "",
           stage: row.patient_stage || "",
           allergies: row.patient_allergies || "",
+          birthDate: row.patient_birth_date || "",
+          age: idadeDoPaciente(row.patient_birth_date),
+          // Preferencial: idoso (60+) automatico ou marcado pela recepcao.
+          preferential: Boolean(row.patient_preferential) || (idadeDoPaciente(row.patient_birth_date) ?? 0) >= 60,
+          preferentialManual: Boolean(row.patient_preferential),
         }
       : null,
     professional: {
@@ -681,6 +698,67 @@ export function createAdminRouter(db) {
   // Clinica ativa: somente clinicas em que o usuario logado e membro.
   router.use(createActiveClinicMiddleware(db));
 
+
+  // Clima do dia para a tela inicial, buscado pelo servidor (CSP nao libera
+  // chamada direta do navegador). Open-Meteo, reserva MET Norway, sem chave.
+  const climaCache = new Map();
+  router.get("/clima", async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      return res.status(400).json({ error: "Coordenadas invalidas.", code: "BAD_COORDS" });
+    }
+    const chave = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+    const cache = climaCache.get(chave);
+    if (cache && Date.now() - cache.em < 10 * 60 * 1000) return res.json(cache.dados);
+    try {
+      const r = await fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=America%2FSao_Paulo`,
+        { signal: AbortSignal.timeout(6000) },
+      );
+      const j = r.ok ? await r.json() : null;
+      if (j?.current) {
+        const dados = {
+          temp: Math.round(j.current.temperature_2m),
+          codigo: Number(j.current.weather_code),
+          dia: j.current.is_day === 1,
+        };
+        climaCache.set(chave, { em: Date.now(), dados });
+        return res.json(dados);
+      }
+      throw new Error("open-meteo indisponivel");
+    } catch {
+      try {
+        const r = await fetch(
+          `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`,
+          { headers: { "User-Agent": "NegocIA/1.0" }, signal: AbortSignal.timeout(6000) },
+        );
+        if (!r.ok) throw new Error("met.no indisponivel");
+        const j = await r.json();
+        const serie = j?.properties?.timeseries?.[0]?.data;
+        const temp = serie?.instant?.details?.air_temperature;
+        const simbolo = serie?.next_1_hours?.summary?.symbol_code || serie?.next_6_hours?.summary?.symbol_code || "";
+        if (temp === undefined) throw new Error("sem temperatura");
+        const codigo = simbolo.includes("thunder")
+          ? 95
+          : simbolo.includes("rain") && !simbolo.includes("light")
+            ? 61
+            : simbolo.includes("rain") || simbolo.includes("drizzle") || simbolo.includes("sleet")
+              ? 51
+              : simbolo.includes("fog")
+                ? 45
+                : simbolo.startsWith("clearsky")
+                  ? 0
+                  : 2;
+        const dados = { temp: Math.round(temp), codigo, dia: !simbolo.endsWith("_night") };
+        climaCache.set(chave, { em: Date.now(), dados });
+        return res.json(dados);
+      } catch {
+        return res.status(502).json({ error: "Clima indisponivel agora.", code: "WEATHER_DOWN" });
+      }
+    }
+  });
+
   /**
    * GET /api/admin/context
    * Retorna contexto completo da clinica ativa, lista de clinicas, equipe e servicos.
@@ -770,7 +848,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1234,7 +1312,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1311,7 +1389,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1616,7 +1694,7 @@ export function createAdminRouter(db) {
           SELECT
             a.*,
             p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-            p.stage AS patient_stage, p.allergies AS patient_allergies,
+            p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
             pr.name AS professional_name, pr.role AS professional_role,
             pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
             s.name AS service_name, s.category AS service_category,
@@ -1820,7 +1898,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1934,7 +2012,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -1989,7 +2067,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2010,6 +2088,33 @@ export function createAdminRouter(db) {
     });
 
     return res.json({ appointment: formatAppointmentRow(updatedRow, baseOrigin, clinic.name) });
+  });
+
+
+  /**
+   * POST /api/admin/appointments/:id/preferential
+   * Marca/desmarca o paciente como preferencial (manual). Idoso 60+ ja e
+   * preferencial automatico pela data de nascimento.
+   */
+  router.post("/appointments/:id/preferential", (req, res) => {
+    const clinic = req.clinic;
+    const current = db
+      .prepare("SELECT * FROM appointments WHERE id = ? AND clinic_id = ? LIMIT 1")
+      .get(req.params.id, clinic.id);
+    if (!current) {
+      return res.status(404).json({ error: "Agendamento nao encontrado.", code: "NOT_FOUND" });
+    }
+    if (!current.patient_id) {
+      return res.status(400).json({ error: "Agendamento sem paciente cadastrado.", code: "NO_PATIENT" });
+    }
+    const patient = db
+      .prepare("SELECT preferential FROM patients WHERE id = ? AND clinic_id = ?")
+      .get(current.patient_id, clinic.id);
+    const next = req.body?.preferential === undefined ? (patient?.preferential ? 0 : 1) : req.body.preferential ? 1 : 0;
+    db.prepare("UPDATE patients SET preferential = ?, updated_at = ? WHERE id = ? AND clinic_id = ?")
+      .run(next, new Date().toISOString(), current.patient_id, clinic.id);
+    audit(db, req, "patient.preferential", { status: 200, meta: { patientId: current.patient_id, preferential: Boolean(next) } });
+    return res.json({ ok: true, patientId: current.patient_id, preferentialManual: Boolean(next) });
   });
 
   /**
@@ -2071,7 +2176,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2196,7 +2301,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,
@@ -2487,7 +2592,7 @@ export function createAdminRouter(db) {
         SELECT
           a.*,
           p.name AS patient_name, p.phone AS patient_phone, p.email AS patient_email,
-          p.stage AS patient_stage, p.allergies AS patient_allergies,
+          p.stage AS patient_stage, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
           pr.name AS professional_name, pr.role AS professional_role,
           pr.room_name AS professional_room_name, pr.avatar_url AS professional_avatar_url,
           s.name AS service_name, s.category AS service_category,

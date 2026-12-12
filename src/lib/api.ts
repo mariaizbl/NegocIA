@@ -224,7 +224,14 @@ export interface FilaItem {
   calledRoom: string;
   startedAt: string | null;
   finishedAt: string | null;
-  patient: { id: string; name: string; phone: string } | null;
+  patient: {
+    id: string;
+    name: string;
+    phone: string;
+    age?: number | null;
+    preferential?: boolean;
+    preferentialManual?: boolean;
+  } | null;
   professional: { id: string; name: string; room: string };
   service: string;
   escutaFeita: boolean;
@@ -762,6 +769,10 @@ export interface OverviewAppointmentItem {
     email: string;
     stage: string;
     allergies: string;
+    birthDate?: string;
+    age?: number | null;
+    preferential?: boolean;
+    preferentialManual?: boolean;
   } | null;
   professional: {
     id: string;
@@ -1528,6 +1539,10 @@ export interface AppointmentItem {
     email: string;
     stage: string;
     allergies: string;
+    birthDate?: string;
+    age?: number | null;
+    preferential?: boolean;
+    preferentialManual?: boolean;
   } | null;
   professional: {
     id: string;
@@ -1969,6 +1984,11 @@ export const api = {
       request<AppointmentMutationResponse>(
         `/api/admin/appointments/${encodeURIComponent(id)}/checkin`,
         { method: "POST" },
+      ),
+    setPreferential: (id: string, preferential: boolean) =>
+      request<{ ok: boolean; patientId: string; preferentialManual: boolean }>(
+        `/api/admin/appointments/${encodeURIComponent(id)}/preferential`,
+        { method: "POST", body: { preferential } },
       ),
     callTvAppointment: async (id: string, roomName?: string, destination?: "recepcao" | "consultorio") => {
       const r = await request<AppointmentMutationResponse>(

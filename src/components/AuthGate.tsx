@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
-  Check,
   Eye,
   EyeOff,
   ExternalLink,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 import { api, ApiError, type AuthMeResponse } from "../lib/api";
 import { navigate } from "../lib/router";
+import { NegocIALogo } from "./NegocIALogo";
 
 const MIN_PASSWORD_LENGTH = 10;
 
@@ -55,6 +55,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [error, setError] = useState("");
 
   const strength = passwordStrengthLabel(password);
+  const hora = new Date().getHours();
+  const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+  const mensagemDia =
+    hora < 12
+      ? "Que hoje a clínica flua leve, do primeiro paciente ao último."
+      : hora < 18
+        ? "Que o resto do dia siga leve e organizado na clínica."
+        : "Que a noite feche o dia com tudo em ordem na clínica.";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -141,59 +149,33 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   return (
     <div className="auth-stage">
       <div className="auth-shell">
-        <aside className="auth-rail" aria-label="Resumo do NegocIA">
-          <div className="auth-rail-top">
-            <div className="auth-rail-brand">
-              <img className="auth-rail-logo" src="/logo-negocia-claro.png" alt="NegocIA" />
-            </div>
-
-            <h1 className="auth-rail-title">
-              Cadeira cheia no particular. Zero glosa no SUS.
-            </h1>
-
-            <p className="auth-rail-desc">
-              Agenda blindada com sinal no Pix, CRM de orçamentos parados, prontuário CID-10/SIGTAP
-              e inteligência mensal DATASUS para credenciamento em Prefeituras.
-            </p>
-
-            <ul className="auth-rail-list">
-              <li>
-                <Check size={16} strokeWidth={2.2} style={{ flex: "none", marginTop: 2 }} />
-                <span>Sinal no Pix padrão BACEN gerado na hora do agendamento no site.</span>
-              </li>
-              <li>
-                <Check size={16} strokeWidth={2.2} style={{ flex: "none", marginTop: 2 }} />
-                <span>Radar de Recuperação com fila de no-show, orçamentos parados e retornos.</span>
-              </li>
-              <li>
-                <Check size={16} strokeWidth={2.2} style={{ flex: "none", marginTop: 2 }} />
-                <span>Base oficial DATASUS/SIGTAP com diff mensal, anti-glosa e dossiê A4.</span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="auth-rail-foot">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <ShieldCheck size={14} strokeWidth={2} />
-              Sessão HttpOnly · senha scrypt · proteção anti-força-bruta
+        <aside className="auth-rail" aria-label="Recepção da clínica">
+          <img className="auth-rail-fundo" src="/fundo-recepcao.jpg" alt="" aria-hidden="true" />
+          <div className="auth-rail-overlay">
+            <p className="auth-rail-frase">Sua clínica organizada, do agendamento ao retorno.</p>
+            <span className="auth-rail-seguranca">
+              <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+              Acesso protegido da sua equipe
             </span>
-            <span>Open-source MIT · roda 100% local em SQLite</span>
           </div>
         </aside>
 
         <main className="auth-form-pane">
           <div className="auth-form-top">
             <div>
-              <p className="page-eyebrow">
-                {needsSetup ? "Instalação inicial" : "Painel administrativo"}
-              </p>
+              <div className="auth-brand">
+                <NegocIALogo size={34} />
+                <span className="fx-brand-name auth-brand-name">
+                  Negoc<span className="fx-brand-ia">IA</span>
+                </span>
+              </div>
               <h2 className="auth-form-title">
-                {needsSetup ? "Criar conta administradora." : "Entrar na operação."}
+                {needsSetup ? "Criar conta administradora." : `${saudacao}, bem-vinda.`}
               </h2>
               <p className="auth-form-sub">
                 {needsSetup
                   ? "Defina o responsável da instalação. Leva menos de 30 segundos."
-                  : "Acesse o Raio-X, a Agenda Blindada, o CRM e o Radar SUS."}
+                  : mensagemDia}
               </p>
             </div>
 
@@ -333,7 +315,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     : "Entrando..."
                   : needsSetup
                     ? "Criar conta e abrir o NegocIA"
-                    : "Entrar com e-mail e senha"}
+                    : "Entrar"}
               </span>
               <ArrowRight size={18} strokeWidth={2} />
             </button>

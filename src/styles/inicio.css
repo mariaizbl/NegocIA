@@ -571,3 +571,356 @@ button.inicio-card:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Atalho da inicial para a Agenda Blindada */
+.inicio-chegou-dica {
+  margin: -6px 0 var(--sp-3);
+  color: var(--tinta-2);
+  font-size: var(--fs-sm);
+}
+
+.inicio-paciente-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  border: 0;
+  border-radius: var(--raio-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inicio-paciente-btn:hover {
+  background: var(--hover);
+}
+
+.inicio-paciente-btn:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.inicio-ir-agenda {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--info);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.inicio-ir-seta {
+  flex: none;
+  color: var(--info);
+}
+
+@media (max-width: 640px) {
+  .inicio-ir-agenda {
+    display: none;
+  }
+}
+
+.inicio-busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--sp-3);
+  padding: 0 12px;
+  min-height: 44px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-pilula);
+  background: var(--superficie);
+  color: var(--tinta-2);
+}
+
+.inicio-busca input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tinta-1);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.inicio-preferencial {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--raio-pilula);
+  background: rgba(150, 117, 255, 0.18);
+  color: var(--info);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Faixa com fundo da recepcao: mulheres deslizando ao abrir */
+.inicio-hero {
+  min-height: 240px;
+  background: linear-gradient(100deg, #e9e4fb 0%, #ddd2f7 55%, #cdbcf2 100%);
+  color: var(--marca-nome);
+  isolation: isolate;
+}
+
+.inicio-hero-fundo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  z-index: -1;
+  animation: inicio-fundo-desliza 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+
+@keyframes inicio-fundo-desliza {
+  from {
+    opacity: 0;
+    transform: translateX(70px) scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.inicio-hero-texto {
+  position: relative;
+  z-index: 1;
+  max-width: 520px;
+  animation: inicio-texto-entra 0.8s ease-out both;
+}
+
+@keyframes inicio-texto-entra {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.inicio-hero .inicio-data {
+  color: var(--info);
+}
+
+.inicio-hero .inicio-saudacao {
+  color: #171233;
+}
+
+.inicio-hero .inicio-sub {
+  color: #453a75;
+  font-weight: 650;
+}
+
+.inicio-hero-arte {
+  align-self: flex-end;
+  width: 110px;
+  height: 110px;
+  animation: inicio-mascote-entra 0.9s cubic-bezier(0.22, 0.9, 0.3, 1) 0.25s both;
+}
+
+@keyframes inicio-mascote-entra {
+  from {
+    opacity: 0;
+    transform: translateX(60px) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) translateY(0);
+  }
+}
+
+.inicio-mascote {
+  width: 104px;
+}
+
+/* Clima do dia */
+.inicio-clima {
+  position: absolute;
+  top: var(--sp-4);
+  right: var(--sp-4);
+  z-index: 2;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.inicio-clima-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--raio-pilula);
+  background: rgba(255, 255, 255, 0.82);
+  color: #2c2160;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  box-shadow: var(--sombra-sm);
+  backdrop-filter: blur(6px);
+}
+
+/* Sol dando uma brilhadinha ao abrir */
+.inicio-sol {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+}
+
+.inicio-sol-centro {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3b0, #ffd23f 65%, #f5a623);
+  box-shadow: 0 0 24px 8px rgba(255, 205, 60, 0.55);
+  animation: inicio-sol-brilha 2.4s ease-out 0.3s both;
+}
+
+.inicio-sol-raios {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 190, 40, 0.85) 0deg 7deg,
+    transparent 7deg 30deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 56%, #000 58%, #000 72%, transparent 74%);
+  mask: radial-gradient(circle, transparent 56%, #000 58%, #000 72%, transparent 74%);
+  animation: inicio-sol-raios 2.4s ease-out 0.3s both;
+}
+
+@keyframes inicio-sol-brilha {
+  0% {
+    transform: scale(0.6);
+    filter: brightness(1);
+  }
+  35% {
+    transform: scale(1.18);
+    filter: brightness(1.45);
+  }
+  60% {
+    transform: scale(0.96);
+    filter: brightness(1.15);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes inicio-sol-raios {
+  0% {
+    opacity: 0;
+    transform: rotate(-24deg) scale(0.7);
+  }
+  35% {
+    opacity: 1;
+    transform: rotate(10deg) scale(1.12);
+  }
+  100% {
+    opacity: 0.75;
+    transform: rotate(28deg) scale(1);
+  }
+}
+
+/* Nuvem chovendo de verdade */
+.inicio-chuva {
+  position: relative;
+  width: 92px;
+  height: 64px;
+  overflow: hidden;
+}
+
+.inicio-nuvem {
+  position: absolute;
+  top: 2px;
+  left: 14px;
+  width: 64px;
+  height: 26px;
+  border-radius: 999px;
+  background: #8d94b8;
+  box-shadow:
+    -16px 6px 0 -4px #a7adc9,
+    16px 6px 0 -4px #7c84ab;
+}
+
+.inicio-gota {
+  position: absolute;
+  top: 30px;
+  width: 2px;
+  height: 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(90, 140, 255, 0), #4a7dff);
+  animation: inicio-gota-cai 0.85s linear infinite;
+}
+
+@keyframes inicio-gota-cai {
+  0% {
+    transform: translateY(0) rotate(12deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(34px) rotate(12deg);
+    opacity: 0;
+  }
+}
+
+[data-theme="dark"] .inicio-hero {
+  background: linear-gradient(100deg, #241b4d 0%, #2d2160 55%, #3a2a78 100%);
+}
+
+[data-theme="dark"] .inicio-hero-fundo {
+  opacity: 0.55;
+}
+
+[data-theme="dark"] .inicio-hero .inicio-saudacao {
+  color: #f4f1ff;
+}
+
+[data-theme="dark"] .inicio-hero .inicio-sub {
+  color: #cfc4ff;
+}
+
+[data-theme="dark"] .inicio-clima-chip {
+  background: rgba(24, 18, 54, 0.82);
+  color: #efeaff;
+}
+
+@media (max-width: 700px) {
+  .inicio-hero-fundo {
+    object-position: 72% center;
+    opacity: 0.75;
+  }
+
+  .inicio-clima {
+    position: static;
+    justify-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inicio-hero-fundo,
+  .inicio-hero-texto,
+  .inicio-hero-arte,
+  .inicio-sol-centro,
+  .inicio-sol-raios,
+  .inicio-gota {
+    animation: none;
+  }
+}

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  Cloud,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  CloudSun,
+  Sun,
   ArrowRight,
   CalendarClock,
   ClipboardList,
@@ -8,9 +15,9 @@ import {
   ListOrdered,
   MessageCircle,
   Radar,
+  Search,
   Settings,
   Tv,
-  UserCheck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -80,29 +87,6 @@ function iniciais(name: string): string {
   return (partes[0][0] + (partes[1]?.[0] || "")).toUpperCase();
 }
 
-/** Ilustração própria de médico em SVG: jaleco, estetoscópio e crachá. Sem foto e sem imagem gerada. */
-function MedicoIlustracao() {
-  return (
-    <svg className="inicio-medico" viewBox="0 0 180 170" role="img" aria-label="Ilustração de médico">
-      <circle cx="90" cy="86" r="78" fill="var(--info-suave)" opacity="0.55" />
-      <path d="M38 170c2-34 22-52 52-52s50 18 52 52Z" fill="var(--ilustra-jaleco)" />
-      <path d="M74 122h32l-16 34Z" fill="var(--ilustra-roupa)" />
-      <path d="M74 122l16 34 16-34 10 6-26 42-26-42Z" fill="var(--ilustra-jaleco)" opacity="0.92" />
-      <rect x="82" y="96" width="16" height="22" rx="7" fill="var(--ilustra-pele)" />
-      <circle cx="90" cy="72" r="34" fill="var(--ilustra-pele)" />
-      <path d="M56 70c-2-26 14-40 34-40s36 14 34 40c-8-14-18-20-34-20s-26 6-34 20Z" fill="var(--ilustra-cabelo)" />
-      <circle cx="78" cy="74" r="3.4" fill="var(--ilustra-cabelo)" />
-      <circle cx="102" cy="74" r="3.4" fill="var(--ilustra-cabelo)" />
-      <path d="M80 88c6 5 14 5 20 0" fill="none" stroke="var(--ilustra-cabelo)" strokeWidth="3" strokeLinecap="round" />
-      <path d="M66 124c0 20 10 30 24 30s24-10 24-30" fill="none" stroke="var(--ilustra-cabelo)" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="90" cy="158" r="7" fill="var(--info)" />
-      <circle cx="90" cy="158" r="3" fill="var(--ilustra-jaleco)" />
-      <rect x="112" y="138" width="18" height="24" rx="3" fill="var(--info-suave)" />
-      <path d="M121 144v12M115 150h12" stroke="var(--info)" strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** Bichinho animado próprio em SVG, discreto, para animar a equipe. */
 function Mascote() {
   return (
@@ -123,17 +107,114 @@ function Mascote() {
   );
 }
 
+
+interface Clima {
+  temp: number;
+  codigo: number;
+  dia: boolean;
+  local: string;
+}
+
+const CLIMA_TEXTO: Record<string, string> = {
+  sol: "Ensolarado",
+  nublado: "Nublado",
+  neblina: "Neblina",
+  garoa: "Garoa",
+  chuva: "Chovendo",
+  tempestade: "Tempestade",
+};
+
+function tipoClima(codigo: number): keyof typeof CLIMA_TEXTO {
+  if (codigo === 0) return "sol";
+  if (codigo <= 3) return "nublado";
+  if (codigo === 45 || codigo === 48) return "neblina";
+  if (codigo >= 51 && codigo <= 57) return "garoa";
+  if (codigo >= 95) return "tempestade";
+  return "chuva";
+}
+
+/** Clima do dia sem chave (Open-Meteo): geolocalizacao se permitir, senao Presidente Prudente. */
+function useClima(): Clima | null {
+  const [clima, setClima] = useState<Clima | null>(null);
+  useEffect(() => {
+    let cancelado = false;
+    async function buscar(lat: number, lon: number, local: string) {
+      // O servidor busca o clima (Open-Meteo/MET Norway, sem chave).
+      try {
+        const r = await fetch(`/api/admin/clima?lat=${lat}&lon=${lon}`, { credentials: "same-origin" });
+        if (!r.ok) return;
+        const j = await r.json();
+        if (cancelado || j?.temp === undefined) return;
+        setClima({ temp: j.temp, codigo: j.codigo, dia: Boolean(j.dia), local });
+      } catch {
+        // Sem clima, sem efeito: a tela abre normal.
+      }
+    }
+    const padrao = () => void buscar(-22.1256, -51.3889, "Presidente Prudente");
+    if (!navigator.geolocation) {
+      padrao();
+    } else {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => void buscar(pos.coords.latitude, pos.coords.longitude, "sua região"),
+        padrao,
+        { timeout: 2500, maximumAge: 30 * 60 * 1000 },
+      );
+    }
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+  return clima;
+}
+
+function ClimaEfeito({ clima }: { clima: Clima }) {
+  const tipo = tipoClima(clima.codigo);
+  const Icone =
+    tipo === "sol" ? Sun : tipo === "chuva" ? CloudRain : tipo === "garoa" ? CloudDrizzle : tipo === "tempestade" ? CloudLightning : tipo === "neblina" ? CloudFog : clima.dia ? CloudSun : Cloud;
+  return (
+    <div className="inicio-clima" role="status" aria-label={`Clima: ${clima.temp} graus, ${CLIMA_TEXTO[tipo]} em ${clima.local}`}>
+      {tipo === "sol" && clima.dia && (
+        <span className="inicio-sol" aria-hidden="true">
+          <span className="inicio-sol-raios" />
+          <span className="inicio-sol-centro" />
+        </span>
+      )}
+      {(tipo === "chuva" || tipo === "garoa" || tipo === "tempestade") && (
+        <span className="inicio-chuva" aria-hidden="true">
+          <span className="inicio-nuvem" />
+          {Array.from({ length: 14 }).map((_, i) => (
+            <span key={i} className="inicio-gota" style={{ left: `${6 + i * 6.5}%`, animationDelay: `${(i % 7) * 0.16}s` }} />
+          ))}
+        </span>
+      )}
+      <span className="inicio-clima-chip">
+        <Icone size={16} aria-hidden="true" />
+        {clima.temp}°C · {CLIMA_TEXTO[tipo]} em {clima.local}
+      </span>
+    </div>
+  );
+}
+
 export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps) {
   const [fila, setFila] = useState<FilaItem[] | null>(null);
   const [caixa, setCaixa] = useState<CaixaHoje | null>(null);
   const [tarefas, setTarefas] = useState<TarefaRecepcao[] | null>(null);
   const [erro, setErro] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [aviso, setAviso] = useState("");
+  const [busca, setBusca] = useState("");
 
   const podeFila = accesses.some((a) => ["recepcao", "enfermagem", "profissional", "gestao", "suporte"].includes(a));
   const podeCaixa = accesses.some((a) => ["recepcao", "financeiro", "gestao", "suporte"].includes(a));
   const clinico = space === "profissional" || space === "enfermagem";
+  const podeAgenda = SPACES[space].sections.includes("agenda");
+  const clima = useClima();
+
+  // Atalho: clicar no paciente leva a Agenda Blindada focando nele.
+  function irParaAgenda(id: string, startsAt?: string) {
+    const data = startsAt?.slice(0, 10);
+    const params = new URLSearchParams({ foco: id });
+    if (data && /^\d{4}-\d{2}-\d{2}$/.test(data)) params.set("data", data);
+    navigate(`/admin/agenda?${params.toString()}`);
+  }
 
   useEffect(() => {
     let cancelado = false;
@@ -199,27 +280,6 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
       ? overview.today.waiting + overview.today.called
       : null;
 
-  const proximosChegar = ativos
-    .filter((i) => i.status === "scheduled" || i.status === "confirmed")
-    .sort((a, b) => a.time.localeCompare(b.time))
-    .slice(0, 5);
-
-  async function marcarChegou(item: FilaItem) {
-    setBusyId(item.id);
-    setAviso("");
-    try {
-      await api.admin.checkinAppointment(item.id);
-      setFila((prev) =>
-        (prev || []).map((i) => (i.id === item.id ? { ...i, status: "waiting" as FilaItem["status"] } : i)),
-      );
-      setAviso(`${item.patient?.name || "Paciente"} marcado como chegou.`);
-    } catch (err) {
-      setAviso(err instanceof Error ? err.message : "Não foi possível marcar a chegada.");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   const cards: { label: string; valor: string; detalhe: string; icon: Atalho["icon"]; section?: AdminSection }[] = [];
   if (podeFila) {
     cards.push({
@@ -284,6 +344,17 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
     .sort((a, b) => a.time.localeCompare(b.time))
     .slice(0, 6);
   const agendaOverview = !podeFila && overview ? overview.today.appointments.slice(0, 6) : [];
+  // Busca rapida da recepcao: paciente falou o nome, acha na lista de hoje.
+  const normalizar = (t: string) =>
+    t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const buscaLimpa = normalizar(busca.trim());
+  const pacientesHoje = ativos
+    .filter((i) => ["scheduled", "confirmed", "waiting", "called", "in_progress"].includes(i.status))
+    .sort((a, b) => a.time.localeCompare(b.time));
+  const listaDestaque = (buscaLimpa
+    ? pacientesHoje.filter((i) => normalizar(i.patient?.name || "").includes(buscaLimpa))
+    : proximos
+  ).slice(0, 5);
   const atalhos = ATALHOS.filter((a) => SPACES[space].sections.includes(a.section)).slice(0, 6);
 
   return (
@@ -303,8 +374,9 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
             </button>
           )}
         </div>
+        <img className="inicio-hero-fundo" src="/fundo-recepcao.jpg" alt="" aria-hidden="true" />
+        {clima && <ClimaEfeito clima={clima} />}
         <div className="inicio-hero-arte" aria-hidden="false">
-          <MedicoIlustracao />
           <Mascote />
         </div>
       </header>
@@ -332,41 +404,73 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
         </div>
 
         <div className="inicio-chegou">
-          <h2>Marcar quem chegou</h2>
-          {aviso && (
-            <p className="inicio-chegou-aviso" role="status">
-              {aviso}
-            </p>
+          <h2>Pacientes de hoje</h2>
+          <p className="inicio-chegou-dica">
+            {podeAgenda
+              ? "Paciente chegou e falou o nome? Busque, clique nele e marque que chegou na Agenda Blindada."
+              : "Horários de hoje na clínica."}
+          </p>
+          {podeFila && (
+            <label className="inicio-busca">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar paciente de hoje pelo nome"
+                aria-label="Buscar paciente de hoje pelo nome"
+              />
+            </label>
           )}
           {!podeFila ? (
-            <p className="inicio-vazio">A marcação de chegada fica com a recepção e a equipe de atendimento.</p>
+            <p className="inicio-vazio">A lista de pacientes fica com a recepção e a equipe de atendimento.</p>
           ) : fila === null ? (
             <p className="inicio-vazio">Carregando os próximos horários.</p>
-          ) : proximosChegar.length === 0 ? (
-            <p className="inicio-vazio">Nenhum paciente agendado aguardando chegada.</p>
+          ) : listaDestaque.length === 0 ? (
+            <p className="inicio-vazio">
+              {buscaLimpa ? "Nenhum paciente de hoje com esse nome." : "Nenhum atendimento restante hoje."}
+            </p>
           ) : (
             <ul className="inicio-lista">
-              {proximosChegar.map((i) => (
-                <li key={i.id}>
-                  <span className="inicio-hora">{i.time}</span>
-                  <span className="inicio-item-texto">
-                    <strong>{i.patient?.name || "Paciente"}</strong>
-                    <small>
-                      {i.service}
-                      {i.professional?.name ? ` · ${i.professional.name}` : ""}
-                    </small>
-                  </span>
-                  <button
-                    type="button"
-                    className="inicio-chegou-btn"
-                    disabled={busyId === i.id}
-                    onClick={() => void marcarChegou(i)}
-                  >
-                    <UserCheck size={15} aria-hidden="true" />
-                    {busyId === i.id ? "Marcando" : "Chegou"}
-                  </button>
-                </li>
-              ))}
+              {listaDestaque.map((i) => {
+                const conteudo = (
+                  <>
+                    <span className="inicio-hora">{i.time}</span>
+                    <span className="inicio-item-texto">
+                      <strong>{i.patient?.name || "Paciente"}</strong>
+                      <small>
+                        {i.service}
+                        {i.professional?.name ? ` · ${i.professional.name}` : ""}
+                      </small>
+                    </span>
+                    {i.patient?.preferential && (
+                      <span className="inicio-preferencial">Preferencial{(i.patient.age ?? 0) >= 60 ? " · 60+" : ""}</span>
+                    )}
+                    <span className={`inicio-status is-${i.status}`}>{STATUS_LABEL[i.status] || i.status}</span>
+                    {podeAgenda && (
+                      <span className="inicio-ir-agenda">
+                        Ir para a agenda <ArrowRight size={14} aria-hidden="true" />
+                      </span>
+                    )}
+                  </>
+                );
+                return (
+                  <li key={i.id}>
+                    {podeAgenda ? (
+                      <button
+                        type="button"
+                        className="inicio-paciente-btn"
+                        onClick={() => irParaAgenda(i.id, i.startsAt)}
+                        aria-label={`Ver ${i.patient?.name || "paciente"} na Agenda Blindada`}
+                      >
+                        {conteudo}
+                      </button>
+                    ) : (
+                      conteudo
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -421,35 +525,73 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
               <p className="inicio-vazio">Nenhum atendimento restante hoje.</p>
             ) : (
               <ul className="inicio-lista">
-                {proximos.map((i) => (
-                  <li key={i.id}>
-                    <span className="inicio-hora">{i.time}</span>
-                    <span className="inicio-item-texto">
-                      <strong>{i.patient?.name || "Paciente"}</strong>
-                      <small>
-                        {i.service}
-                        {i.professional?.name ? ` · ${i.professional.name}` : ""}
-                      </small>
-                    </span>
-                    <span className={`inicio-status is-${i.status}`}>{STATUS_LABEL[i.status] || i.status}</span>
-                  </li>
-                ))}
+                {proximos.map((i) => {
+                  const conteudo = (
+                    <>
+                      <span className="inicio-hora">{i.time}</span>
+                      <span className="inicio-item-texto">
+                        <strong>{i.patient?.name || "Paciente"}</strong>
+                        <small>
+                          {i.service}
+                          {i.professional?.name ? ` · ${i.professional.name}` : ""}
+                        </small>
+                      </span>
+                      <span className={`inicio-status is-${i.status}`}>{STATUS_LABEL[i.status] || i.status}</span>
+                      {podeAgenda && <ArrowRight size={15} aria-hidden="true" className="inicio-ir-seta" />}
+                    </>
+                  );
+                  return (
+                    <li key={i.id}>
+                      {podeAgenda ? (
+                        <button
+                          type="button"
+                          className="inicio-paciente-btn"
+                          onClick={() => irParaAgenda(i.id, i.startsAt)}
+                          aria-label={`Ver ${i.patient?.name || "paciente"} na Agenda Blindada`}
+                        >
+                          {conteudo}
+                        </button>
+                      ) : (
+                        conteudo
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )
           ) : agendaOverview.length === 0 ? (
             <p className="inicio-vazio">Nenhum atendimento restante hoje.</p>
           ) : (
             <ul className="inicio-lista">
-              {agendaOverview.map((a) => (
-                <li key={a.id}>
-                  <span className="inicio-hora">{a.time}</span>
-                  <span className="inicio-item-texto">
-                    <strong>{a.patient?.name || a.title || "Paciente"}</strong>
-                    <small>{a.professional?.name || ""}</small>
-                  </span>
-                  <span className={`inicio-status is-${a.status}`}>{STATUS_LABEL[a.status] || a.status}</span>
-                </li>
-              ))}
+              {agendaOverview.map((a) => {
+                const conteudo = (
+                  <>
+                    <span className="inicio-hora">{a.time}</span>
+                    <span className="inicio-item-texto">
+                      <strong>{a.patient?.name || a.title || "Paciente"}</strong>
+                      <small>{a.professional?.name || ""}</small>
+                    </span>
+                    <span className={`inicio-status is-${a.status}`}>{STATUS_LABEL[a.status] || a.status}</span>
+                    {podeAgenda && <ArrowRight size={15} aria-hidden="true" className="inicio-ir-seta" />}
+                  </>
+                );
+                return (
+                  <li key={a.id}>
+                    {podeAgenda ? (
+                      <button
+                        type="button"
+                        className="inicio-paciente-btn"
+                        onClick={() => irParaAgenda(a.id)}
+                        aria-label={`Ver ${a.patient?.name || a.title || "paciente"} na Agenda Blindada`}
+                      >
+                        {conteudo}
+                      </button>
+                    ) : (
+                      conteudo
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

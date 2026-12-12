@@ -139,6 +139,17 @@ function sanitizeEscuta(body) {
   };
 }
 
+function idadePaciente(birthDate) {
+  if (!birthDate) return null;
+  const nasc = new Date(`${String(birthDate).slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(nasc.getTime())) return null;
+  const hoje = new Date();
+  let idade = hoje.getFullYear() - nasc.getFullYear();
+  const m = hoje.getMonth() - nasc.getMonth();
+  if (m < 0 || (m === 0 && hoje.getDate() < nasc.getDate())) idade -= 1;
+  return idade >= 0 && idade <= 130 ? idade : null;
+}
+
 function formatFila(row, req) {
   const clinical = hasClinicalAccess(req);
   const money = hasAccess(req, "recepcao");
@@ -155,7 +166,16 @@ function formatFila(row, req) {
     calledRoom: row.called_room || "",
     startedAt: row.started_at || null,
     finishedAt: row.finished_at || null,
-    patient: row.patient_id ? { id: row.patient_id, name: row.patient_name || "", phone: row.patient_phone || "" } : null,
+    patient: row.patient_id
+      ? {
+          id: row.patient_id,
+          name: row.patient_name || "",
+          phone: row.patient_phone || "",
+          age: idadePaciente(row.patient_birth_date),
+          preferential: Boolean(row.patient_preferential) || (idadePaciente(row.patient_birth_date) ?? 0) >= 60,
+          preferentialManual: Boolean(row.patient_preferential),
+        }
+      : null,
     professional: { id: row.professional_id, name: row.professional_name || "", room: row.professional_room || "" },
     service: row.service_name || row.title || "Consulta",
     escutaFeita: row.escuta_json && row.escuta_json !== "{}",
@@ -173,7 +193,7 @@ function formatFila(row, req) {
 }
 
 const FILA_SELECT = `
-  SELECT a.*, p.name AS patient_name, p.phone AS patient_phone, p.allergies AS patient_allergies,
+  SELECT a.*, p.name AS patient_name, p.phone AS patient_phone, p.allergies AS patient_allergies, p.birth_date AS patient_birth_date, p.preferential AS patient_preferential,
          pr.name AS professional_name, pr.room_name AS professional_room, s.name AS service_name,
          (SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t
            WHERE t.appointment_id = a.id AND t.type = 'income' AND t.status = 'paid') AS paid_cents
