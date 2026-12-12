@@ -1670,3 +1670,21 @@ button.kpi-card:hover {
 .px-help-card .fx-brand-name {
   font-size: inherit;
 }
+
+/* Logo animada discreta: brilho espelhado varre as letras no hover */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .fx-brand-name, .fx-brand-ia {
+    background-size: 230% 100%;
+    background-position: 78% 0;
+    transition: background-position 0.85s cubic-bezier(0.22, 0.9, 0.3, 1);
+  }
+  .fx-brand-btn:hover .fx-brand-name,
+  .fx-brand-btn:focus-visible .fx-brand-name,
+  .fx-brand-btn:hover .fx-brand-ia,
+  .fx-brand-btn:focus-visible .fx-brand-ia {
+    background-position: 8% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-brand-name, .fx-brand-ia { transition: none; }
+}

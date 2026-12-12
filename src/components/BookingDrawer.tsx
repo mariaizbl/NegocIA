@@ -54,7 +54,7 @@ export interface BookingDrawerProps {
 type WizardStep = 1 | 2 | 3 | 4;
 
 const STEP_ITEMS: Array<{ id: WizardStep; short: string; label: string }> = [
-  { id: 1, short: "1", label: "Serviço" },
+  { id: 1, short: "1", label: "Procedimento" },
   { id: 2, short: "2", label: "Profissional" },
   { id: 3, short: "3", label: "Dia e hora" },
   { id: 4, short: "4", label: "Seus dados" },
@@ -581,7 +581,7 @@ export const BookingDrawer: React.FC<BookingDrawerProps> = ({
         <div className="cl-drawer-head">
           <div className="cl-booking-head-info">
             <span className="cl-booking-kicker">
-              {bookedResult ? clinic.name : clinic.name}
+              {clinic.name}
             </span>
             <h2 id="cl-booking-title">
               {bookedResult

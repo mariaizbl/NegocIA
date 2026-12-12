@@ -117,8 +117,10 @@ function Bichinhos() {
       <g className="inicio-bichinho is-gato">
         <path d="M38 34l-6-14 14 7M70 34l6-14-14 7" fill="#f4b183" stroke="#d98a4b" strokeWidth="2" strokeLinejoin="round" />
         <circle cx="54" cy="48" r="24" fill="#f8c79b" stroke="#d98a4b" strokeWidth="2" />
-        <circle cx="46" cy="46" r="3" fill="var(--info)" />
-        <circle cx="62" cy="46" r="3" fill="var(--info)" />
+        <g className="inicio-bichinho-olhos is-gato">
+          <circle cx="46" cy="46" r="3" fill="var(--info)" />
+          <circle cx="62" cy="46" r="3" fill="var(--info)" />
+        </g>
         <path d="M50 54c3 2 5 2 8 0" fill="none" stroke="#d98a4b" strokeWidth="2" strokeLinecap="round" />
         <g className="inicio-bichinho-esteto">
           <path d="M40 62c0 10 6 16 14 16s14-6 14-16" fill="none" stroke="var(--marca-ia)" strokeWidth="3" strokeLinecap="round" />
@@ -127,11 +129,19 @@ function Bichinhos() {
       </g>
       {/* coelhinho com cruz medica */}
       <g className="inicio-bichinho is-coelho">
-        <ellipse cx="118" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(-10 118 18)" />
-        <ellipse cx="140" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(10 140 18)" />
+        <g className="inicio-bichinho-orelha is-esquerda">
+          <ellipse cx="118" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(-10 118 18)" />
+          <ellipse cx="118" cy="20" rx="3" ry="10" fill="#f6c9d8" transform="rotate(-10 118 20)" />
+        </g>
+        <g className="inicio-bichinho-orelha is-direita">
+          <ellipse cx="140" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(10 140 18)" />
+          <ellipse cx="140" cy="20" rx="3" ry="10" fill="#f6c9d8" transform="rotate(10 140 20)" />
+        </g>
         <circle cx="129" cy="52" r="23" fill="#f3efff" stroke="var(--marca-ia)" strokeWidth="2" />
-        <circle cx="121" cy="50" r="3" fill="var(--info)" />
-        <circle cx="137" cy="50" r="3" fill="var(--info)" />
+        <g className="inicio-bichinho-olhos is-coelho">
+          <circle cx="121" cy="50" r="3" fill="var(--info)" />
+          <circle cx="137" cy="50" r="3" fill="var(--info)" />
+        </g>
         <path d="M125 58c3 2 5 2 8 0" fill="none" stroke="var(--marca-ia)" strokeWidth="2" strokeLinecap="round" />
         <g className="inicio-bichinho-braco">
           <path d="M148 58c8-2 13-7 15-14" fill="none" stroke="var(--marca-ia)" strokeWidth="5" strokeLinecap="round" />
@@ -141,9 +151,12 @@ function Bichinhos() {
       {/* passarinho com prancheta */}
       <g className="inicio-bichinho is-passaro">
         <circle cx="204" cy="50" r="22" fill="#bfe3f2" stroke="#5aa7c7" strokeWidth="2" />
-        <path d="M196 30c2-7 8-10 14-9" fill="none" stroke="#5aa7c7" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="197" cy="48" r="3" fill="var(--info)" />
-        <circle cx="211" cy="48" r="3" fill="var(--info)" />
+        <path className="inicio-bichinho-topete" d="M196 30c2-7 8-10 14-9" fill="none" stroke="#5aa7c7" strokeWidth="4" strokeLinecap="round" />
+        <g className="inicio-bichinho-olhos is-passaro">
+          <circle cx="197" cy="48" r="3" fill="var(--info)" />
+          <circle cx="211" cy="48" r="3" fill="var(--info)" />
+        </g>
+        <path className="inicio-bichinho-asa" d="M186 58c-7 2-11 8-11 15 7 1 13-2 16-8z" fill="#8fd0ea" stroke="#5aa7c7" strokeWidth="2" strokeLinejoin="round" />
         <path d="M200 55l8 3-8 3z" fill="#f2a541" />
         <g className="inicio-bichinho-prancheta">
           <rect x="218" y="56" width="24" height="30" rx="4" fill="var(--superficie)" stroke="#5aa7c7" strokeWidth="2" transform="rotate(8 230 71)" />
@@ -253,6 +266,20 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
   const clinico = space === "profissional" || space === "enfermagem";
   const podeAgenda = SPACES[space].sections.includes("agenda");
   const clima = useClima();
+
+  // Parallax discreto da faixa: camadas se movem poucos pixels com o mouse.
+  function parallaxHero(e: React.MouseEvent<HTMLElement>) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+    const y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    e.currentTarget.style.setProperty("--par-x", x.toFixed(3));
+    e.currentTarget.style.setProperty("--par-y", y.toFixed(3));
+  }
+  function parallaxHeroFim(e: React.MouseEvent<HTMLElement>) {
+    e.currentTarget.style.setProperty("--par-x", "0");
+    e.currentTarget.style.setProperty("--par-y", "0");
+  }
 
   // Atalho: clicar no paciente leva a Agenda Blindada focando nele.
   function irParaAgenda(id: string, startsAt?: string) {
@@ -416,7 +443,7 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
 
   return (
     <div className="inicio-page">
-      <header className="inicio-hero">
+      <header className="inicio-hero" onMouseMove={parallaxHero} onMouseLeave={parallaxHeroFim}>
         <div className="inicio-hero-texto">
           <p className="inicio-data">{hoje}</p>
           <h1 className="inicio-saudacao">
@@ -431,7 +458,12 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
             </button>
           )}
         </div>
-        <img className="inicio-hero-fundo" src="/fundo-recepcao.jpg" alt="" aria-hidden="true" />
+        <span className="inicio-hero-camada" aria-hidden="true">
+          <img className="inicio-hero-fundo" src="/fundo-recepcao.jpg" alt="" />
+          <span className="inicio-hero-veu" />
+        </span>
+        <span className="inicio-hero-orbe is-um" aria-hidden="true" />
+        <span className="inicio-hero-orbe is-dois" aria-hidden="true" />
         {clima && <ClimaEfeito clima={clima} />}
         <div className="inicio-hero-arte" aria-hidden="false">
           <Mascote />
@@ -460,8 +492,12 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
               </small>
             </div>
           </div>
-          <Bichinhos />
-          {podeFila && (
+          <div className="inicio-bichinhos-area">
+            <span className="inicio-bichinhos-cena" aria-hidden="false">
+              <span className="inicio-bichinhos-blob" aria-hidden="true" />
+              <Bichinhos />
+            </span>
+            {podeFila && (
             <p className="inicio-resumo-fila">
               {proximoFila
                 ? <>Próximo da fila: <strong>{proximoFila.patient?.name || "Paciente"}</strong> às {proximoFila.time}{proximoFila.patient?.preferential ? ` · Preferencial${proximoFila.patient.preferentialReason ? ` · ${proximoFila.patient.preferentialReason}` : ""}` : ""}. </>
@@ -470,7 +506,8 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
                 ? `${preferenciaisAguardando} preferencia${preferenciaisAguardando === 1 ? "l" : "is"} aguardando.`
                 : "Nenhum preferencial aguardando."}
             </p>
-          )}
+            )}
+          </div>
         </div>
 
         <div className="inicio-chegou">

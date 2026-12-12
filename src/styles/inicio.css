@@ -948,3 +948,153 @@ button.inicio-card:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .inicio-bichinho, .inicio-bichinho-braco, .inicio-bichinho-esteto, .inicio-bichinho-prancheta { animation: none; }
 }
+
+/* ===== Animacoes refinadas: entrada das meninas, personagens, vidro ===== */
+
+/* Meninas entrando: camada com parallax leve, imagem desliza uma vez */
+.inicio-hero { --par-x: 0; --par-y: 0; }
+.inicio-hero-camada {
+  position: absolute;
+  inset: -18px;
+  z-index: -1;
+  transform: translate3d(calc(var(--par-x) * -8px), calc(var(--par-y) * -5px), 0);
+  transition: transform 0.45s cubic-bezier(0.22, 0.9, 0.3, 1);
+  will-change: transform;
+}
+.inicio-hero-fundo {
+  position: absolute;
+  inset: 0;
+  animation: inicio-meninas-entra 1.5s cubic-bezier(0.16, 0.84, 0.24, 1) 0.1s both;
+}
+@keyframes inicio-meninas-entra {
+  0% { opacity: 0; transform: translateX(130px) translateY(16px) scale(1.09); }
+  55% { opacity: 1; }
+  78% { transform: translateX(-7px) translateY(-2px) scale(1.012); }
+  100% { opacity: 1; transform: translateX(0) translateY(0) scale(1); }
+}
+.inicio-hero-veu {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(233, 228, 251, 0.94) 0%, rgba(233, 228, 251, 0.55) 42%, rgba(233, 228, 251, 0) 68%);
+}
+[data-theme="dark"] .inicio-hero-veu {
+  background: linear-gradient(90deg, rgba(36, 27, 77, 0.95) 0%, rgba(36, 27, 77, 0.6) 45%, rgba(36, 27, 77, 0.08) 72%);
+}
+.inicio-hero-orbe {
+  position: absolute;
+  border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%;
+  pointer-events: none;
+  z-index: 0;
+}
+.inicio-hero-orbe.is-um {
+  width: 150px; height: 150px; right: 31%; top: -70px;
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.65), rgba(150,117,255,0.28) 70%);
+  transform: translate3d(calc(var(--par-x) * 14px), calc(var(--par-y) * 9px), 0);
+  transition: transform 0.5s cubic-bezier(0.22, 0.9, 0.3, 1);
+  animation: inicio-blob-morph 11s ease-in-out infinite alternate;
+}
+.inicio-hero-orbe.is-dois {
+  width: 86px; height: 86px; right: 6%; bottom: -38px;
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.55), rgba(107,27,255,0.22) 72%);
+  transform: translate3d(calc(var(--par-x) * 20px), calc(var(--par-y) * 12px), 0);
+  transition: transform 0.55s cubic-bezier(0.22, 0.9, 0.3, 1);
+  animation: inicio-blob-morph 9s ease-in-out -4s infinite alternate-reverse;
+}
+@keyframes inicio-blob-morph {
+  0% { border-radius: 58% 42% 55% 45% / 48% 56% 44% 52%; }
+  50% { border-radius: 45% 55% 48% 52% / 58% 44% 56% 42%; }
+  100% { border-radius: 52% 48% 62% 38% / 42% 58% 42% 58%; }
+}
+
+/* Bichinhos + resumo de vidro lado a lado */
+.inicio-bichinhos-area {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.inicio-bichinhos-cena {
+  position: relative;
+  flex: 0 1 230px;
+  min-width: 180px;
+}
+.inicio-bichinhos-blob {
+  position: absolute;
+  inset: 6% 2% 2%;
+  background: linear-gradient(135deg, rgba(205, 188, 242, 0.55), rgba(150, 117, 255, 0.18));
+  animation: inicio-blob-morph 10s ease-in-out infinite alternate;
+  z-index: 0;
+}
+[data-theme="dark"] .inicio-bichinhos-blob {
+  background: linear-gradient(135deg, rgba(107, 27, 255, 0.32), rgba(150, 117, 255, 0.12));
+}
+.inicio-bichinhos { position: relative; z-index: 1; width: 100%; }
+.inicio-resumo-fila {
+  flex: 1 1 170px;
+  min-width: 160px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: linear-gradient(135deg, rgba(255,255,255,0.62), rgba(243,239,255,0.34));
+  box-shadow: 0 10px 24px -14px rgba(69, 58, 117, 0.45), inset 0 1px 0 rgba(255,255,255,0.8);
+  backdrop-filter: blur(10px) saturate(1.25);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  color: var(--tinta-2);
+}
+[data-theme="dark"] .inicio-resumo-fila {
+  border-color: rgba(207, 196, 255, 0.28);
+  background: linear-gradient(135deg, rgba(58, 42, 120, 0.5), rgba(36, 27, 77, 0.34));
+  box-shadow: 0 10px 24px -14px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.14);
+  color: var(--tinta-2);
+}
+
+/* Personagens: ritmos diferentes, squash suave, piscar, orelha, asa */
+.inicio-bichinho.is-gato { animation: inicio-gato-balanca 3.1s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+.inicio-bichinho.is-coelho { animation: inicio-coelho-pula 2.7s cubic-bezier(0.45, 0, 0.3, 1) 0.4s infinite; }
+.inicio-bichinho.is-passaro { animation: inicio-passaro-pula 2.2s cubic-bezier(0.45, 0, 0.3, 1) 0.85s infinite; }
+@keyframes inicio-gato-balanca {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-3px) rotate(1.4deg); }
+}
+@keyframes inicio-coelho-pula {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(1px) scale(1.03, 0.96); }
+  55% { transform: translateY(-7px) scale(0.98, 1.03); }
+  75% { transform: translateY(0) scale(1.02, 0.97); }
+}
+@keyframes inicio-passaro-pula {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-8px) rotate(-2.5deg); }
+  60% { transform: translateY(-2px) rotate(2deg); }
+}
+.inicio-bichinho-olhos { transform-box: fill-box; transform-origin: center; }
+.inicio-bichinho-olhos.is-gato { animation: inicio-mascote-pisca 4.6s ease-in-out infinite; }
+.inicio-bichinho-olhos.is-coelho { animation: inicio-mascote-pisca 5.3s ease-in-out 1.2s infinite; }
+.inicio-bichinho-olhos.is-passaro { animation: inicio-mascote-pisca 3.9s ease-in-out 0.6s infinite; }
+.inicio-bichinho-orelha { transform-box: fill-box; transform-origin: center bottom; }
+.inicio-bichinho-orelha.is-esquerda { animation: inicio-orelha-mexe 3.4s cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+.inicio-bichinho-orelha.is-direita { animation: inicio-orelha-mexe 3.4s cubic-bezier(0.45, 0, 0.3, 1) 0.22s infinite reverse; }
+@keyframes inicio-orelha-mexe {
+  0%, 100% { transform: rotate(0deg); }
+  18% { transform: rotate(-6deg); }
+  36% { transform: rotate(3deg); }
+  54% { transform: rotate(0deg); }
+}
+.inicio-bichinho-braco { animation-duration: 1.9s; }
+.inicio-bichinho-esteto { animation-duration: 2.3s; }
+.inicio-bichinho-prancheta { animation-duration: 2.9s; }
+.inicio-bichinho-asa { transform-box: fill-box; transform-origin: right top; animation: inicio-asa-bate 2.2s cubic-bezier(0.45, 0, 0.3, 1) 0.85s infinite; }
+@keyframes inicio-asa-bate {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-24deg); }
+  60% { transform: rotate(6deg); }
+}
+.inicio-bichinho-topete { transform-box: fill-box; transform-origin: left bottom; animation: inicio-orelha-mexe 2.2s ease-in-out 0.85s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .inicio-hero-camada, .inicio-hero-orbe { transition: none; transform: none; }
+  .inicio-hero-fundo, .inicio-hero-orbe, .inicio-bichinhos-blob,
+  .inicio-bichinho, .inicio-bichinho-olhos, .inicio-bichinho-orelha,
+  .inicio-bichinho-asa, .inicio-bichinho-topete { animation: none; }
+}
