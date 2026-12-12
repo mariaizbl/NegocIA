@@ -1115,3 +1115,25 @@ button.inicio-card:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .inicio-hero-cena { animation: none; }
 }
+
+/* A personagem entra andando pela direita; o cenario fica parado */
+.inicio-hero-fundo { animation: none; }
+.inicio-hero-fundo.inicio-hero-pessoa {
+  animation: inicio-pessoa-entra 2s linear 0.3s both;
+  transform-origin: 75% 100%;
+}
+@keyframes inicio-pessoa-entra {
+  0%   { transform: translate(55%, 0) rotate(0deg); }
+  12%  { transform: translate(43%, -10px) rotate(-1.2deg); }
+  24%  { transform: translate(32%, 0) rotate(0deg); }
+  36%  { transform: translate(23%, -9px) rotate(1.1deg); }
+  48%  { transform: translate(15%, 0) rotate(0deg); }
+  60%  { transform: translate(9%, -7px) rotate(-0.8deg); }
+  72%  { transform: translate(4%, 0) rotate(0deg); }
+  84%  { transform: translate(1%, -3px) rotate(0.4deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+[data-theme="dark"] .inicio-hero-fundo.inicio-hero-pessoa { opacity: 0.85; }
+@media (prefers-reduced-motion: reduce) {
+  .inicio-hero-fundo.inicio-hero-pessoa { animation: none; }
+}

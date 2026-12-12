@@ -475,9 +475,14 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
         </div>
         <span className="inicio-hero-camada" aria-hidden="true">
           <img
-            key={fundoDaFaixa(space, ctx.clinic.specialty || "")}
             className="inicio-hero-fundo"
-            src={fundoDaFaixa(space, ctx.clinic.specialty || "")}
+            src={fundoDaFaixa(space, ctx.clinic.specialty || "").replace(".jpg", "-cenario.webp")}
+            alt=""
+          />
+          <img
+            key={fundoDaFaixa(space, ctx.clinic.specialty || "")}
+            className="inicio-hero-fundo inicio-hero-pessoa"
+            src={fundoDaFaixa(space, ctx.clinic.specialty || "").replace(".jpg", "-pessoa.webp")}
             alt=""
           />
           <span className="inicio-hero-veu" />
