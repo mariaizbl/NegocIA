@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 export type AdminSection =
+  | "inicio"
   | "dashboard"
   | "agenda"
   | "crm"
@@ -29,7 +30,8 @@ export type AppRoute =
   | { kind: "admin"; section: AdminSection; id?: string };
 
 const ADMIN_SECTIONS: Record<string, AdminSection> = {
-  "": "dashboard",
+  "": "inicio",
+  inicio: "inicio",
   dashboard: "dashboard",
   "raio-x": "dashboard",
   agenda: "agenda",
@@ -100,7 +102,7 @@ export function parseRoute(pathname: string): AppRoute {
     return { kind: "tv", slug: decodeURIComponent(second) };
   }
   if (first === "admin") {
-    const mapped = ADMIN_SECTIONS[(second || "").toLowerCase()] || "dashboard";
+    const mapped = ADMIN_SECTIONS[(second || "").toLowerCase()] || "inicio";
     const third = parts[2] ? decodeURIComponent(parts[2]) : undefined;
     return third ? { kind: "admin", section: mapped, id: third } : { kind: "admin", section: mapped };
   }
@@ -109,7 +111,7 @@ export function parseRoute(pathname: string): AppRoute {
 }
 
 export function adminPathFor(section: AdminSection): string {
-  return section === "dashboard" ? "/admin" : `/admin/${section}`;
+  return section === "inicio" ? "/admin" : `/admin/${section}`;
 }
 
 export function navigate(to: string, opts?: { replace?: boolean }): void {

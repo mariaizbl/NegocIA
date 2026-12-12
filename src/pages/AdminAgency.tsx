@@ -112,7 +112,7 @@ export const AdminAgency: React.FC<{
       setFeedback(
         created
           ? `Clínica-demo "${created.name}" criada com agenda, serviços e pacientes prontos.`
-          : "Clínica-demo criada com sucesso.",
+          : "Clínica de demonstração criada.",
       );
     } finally {
       setCloneBusy(false);
@@ -151,7 +151,7 @@ export const AdminAgency: React.FC<{
     await loadAll();
     setFeedback(
       res.ok
-        ? `Webhook testado com sucesso (HTTP ${res.statusCode || 200}).`
+        ? `Webhook respondeu (HTTP ${res.statusCode || 200}).`
         : `Teste finalizado: ${String(res.error || "endpoint indisponível")}`,
     );
   };

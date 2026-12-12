@@ -30,6 +30,9 @@ const ProposalPage = lazy(() =>
 const TvPanelPage = lazy(() =>
   import("./pages/TvPanelPage").then((m) => ({ default: m.TvPanelPage })),
 );
+const AdminInicio = lazy(() =>
+  import("./pages/AdminInicio").then((m) => ({ default: m.AdminInicio })),
+);
 const AdminDashboard = lazy(() =>
   import("./pages/AdminDashboard").then((m) => ({ default: m.AdminDashboard })),
 );
@@ -429,6 +432,9 @@ export const App: React.FC = () => {
 
       {adminCtx ? (
         <Suspense fallback={<ModuleFallback />}>
+          {route.section === "inicio" && (
+            <AdminInicio ctx={adminCtx} space={space} accesses={accesses} overview={overview} />
+          )}
           {route.section === "dashboard" && (
             <AdminDashboard
               ctx={adminCtx}

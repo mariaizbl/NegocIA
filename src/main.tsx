@@ -17,6 +17,8 @@ import "./styles/configuracoes.css";
 import "./styles/atendimento.css";
 import "./styles/clinic-stat.css";
 import "./styles/clinica-ui.css";
+import "./styles/inicio.css";
+import "./styles/kanban.css";
 import { App } from "./App";
 
 const rootEl = document.getElementById("root");

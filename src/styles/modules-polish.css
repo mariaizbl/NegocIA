@@ -1163,6 +1163,18 @@ a {
   background-color: var(--rebaixo);
 }
 
+.bento-doctor-iniciais {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--acao-suave);
+  color: var(--acao);
+  font-family: var(--fonte-titulo);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
 .bento-doctor-meta {
   display: flex;
   flex-direction: column;

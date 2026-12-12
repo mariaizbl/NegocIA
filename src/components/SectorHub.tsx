@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  ArrowRight,
   BadgeDollarSign,
   CalendarClock,
   ConciergeBell,
@@ -263,7 +264,7 @@ export function SectorCentral({
           <h2 className="sx-title">
             {all.waiting.length
               ? `${all.waiting.length} ${all.waiting.length === 1 ? "paciente esperando" : "pacientes esperando"} resposta`
-              : "Tudo respondido por aqui ✨"}
+              : "Tudo respondido por aqui"}
           </h2>
           <p className="sx-sub">
             {mine ? `${mine} ${mine === 1 ? "é" : "são"} com você · ` : ""}
@@ -285,7 +286,7 @@ export function SectorCentral({
                   <Icon size={20} />
                 </span>
                 <span className="sx-card-name">{s.name}</span>
-                <span className="sx-card-enter">Entrar →</span>
+                <span className="sx-card-enter">Entrar <ArrowRight size={14} aria-hidden="true" /></span>
               </button>
 
               <div className="sx-card-stats">
@@ -313,7 +314,7 @@ export function SectorCentral({
                     </li>
                   );
                 })}
-                {st.waiting.length === 0 && <li className="sx-card-calm">Ninguém esperando. 👌</li>}
+                {st.waiting.length === 0 && <li className="sx-card-calm">Ninguém esperando.</li>}
                 {st.waiting.length > 3 && (
                   <li>
                     <button type="button" className="sx-more" onClick={() => onEnter(s.key)}>

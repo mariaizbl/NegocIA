@@ -382,9 +382,9 @@ export const PatientDrawer360: React.FC<{
     if (!ok) return;
     try {
       const r = await api.admin.deletePatient(patient.id);
-      window.alert(r.message);
+      setFeedback({ kind: "ok", msg: r.message });
       onChanged();
-      onClose();
+      window.setTimeout(onClose, 1400);
     } catch (err) {
       setFeedback({ kind: "err", msg: err instanceof Error ? err.message : "Não deu para remover." });
     }

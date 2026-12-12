@@ -195,7 +195,7 @@ export const AiAssistantPanel: React.FC<{ clinicId?: string; onNotice: (tone: "o
             <p className="panel-sub">
               {settings.autoReply
                 ? `Ligado. ${repliesToday} resposta(s) da IA hoje (limite ${settings.maxRepliesPerDay}).`
-                : "Desligado. A IA só sugere respostas quando você pede, no botão ✨ da conversa."}
+                : "Desligado. A IA só sugere respostas quando você pede, no botão de sugestão da conversa."}
             </p>
           </div>
           <label className="wa-switch">

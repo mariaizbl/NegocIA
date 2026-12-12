@@ -242,6 +242,9 @@
 }
 .at-tag,
 .at-risk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 2px 8px;
   border-radius: 99px;
   font: 650 11px/1.5 var(--fonte-texto);
@@ -382,6 +385,10 @@
 .at-exam-text em { font-size: 12px; color: var(--tinta-1); background: var(--rebaixo); padding: 4px 8px; border-radius: 8px; margin-top: 2px; }
 
 .at-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 560px);
   position: fixed;
   left: 50%;
   bottom: 24px;

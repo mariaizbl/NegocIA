@@ -566,7 +566,7 @@ export function createWhatsAppService(db, { dataDir = process.env.NEGOCIA_WHATSA
     const mimetype = String(part.mimetype || "").split(";")[0];
     const size = Number(part.fileLength?.toString?.() ?? part.fileLength ?? 0);
     if (size > MAX_MEDIA_BYTES) {
-      return { text: `📎 ${part.fileName || "Arquivo"} (${Math.round(size / 1048576)} MB): grande demais, veja no celular`, meta: {} };
+      return { text: `${part.fileName || "Arquivo"} (${Math.round(size / 1048576)} MB): grande demais, veja no celular`, meta: {} };
     }
     const buffer = await downloadMediaMessage(m, "buffer", {});
     const dir = mediaDir(clinicId);
@@ -574,10 +574,10 @@ export function createWhatsAppService(db, { dataDir = process.env.NEGOCIA_WHATSA
     const file = `wa_${String(m.key.id).replace(/[^\w-]/g, "").slice(0, 80)}.${MEDIA_EXT[mimetype] || "bin"}`;
     fs.writeFileSync(path.join(dir, file), buffer, { mode: 0o600 });
     const caption = String(part.caption || "").trim();
-    if (kind === "audio") return { text: "🎤 Áudio", meta: { media: { kind, file, mimetype } } };
-    if (kind === "image") return { text: caption || "📷 Imagem", meta: { media: { kind, file, mimetype, caption } } };
+    if (kind === "audio") return { text: "Áudio", meta: { media: { kind, file, mimetype } } };
+    if (kind === "image") return { text: caption || "Imagem", meta: { media: { kind, file, mimetype, caption } } };
     return {
-      text: caption || `📄 ${part.fileName || "Documento"}`,
+      text: caption || `${part.fileName || "Documento"}`,
       meta: { media: { kind, file, mimetype, fileName: String(part.fileName || "").slice(0, 160) } },
     };
   }
@@ -679,7 +679,7 @@ export function createWhatsAppService(db, { dataDir = process.env.NEGOCIA_WHATSA
               try {
                 media = await readIncomingMedia(clinicId, m, downloadMediaMessage);
               } catch (err) {
-                media = { text: "📎 Mídia recebida (não foi possível baixar)", meta: {} };
+                media = { text: "Mídia recebida (não foi possível baixar)", meta: {} };
               }
               if (!media) continue;
               body = media.text;

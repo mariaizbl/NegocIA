@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BellRing,
   CalendarPlus,
+  Check,
   CheckCircle2,
   Clock3,
   Copy,
@@ -258,7 +259,7 @@ export const AdminAtendimentos: React.FC<{
         <AssistenteIa appointmentId={item.id} />
         {toast && (
           <div className="at-toast" role="status">
-            {toast}
+            <Check size={15} aria-hidden="true" /> {toast}
           </div>
         )}
       </div>
@@ -441,7 +442,7 @@ export const AdminAtendimentos: React.FC<{
                         {i.risk && <span className={`at-risk-tag r-${i.risk}`}>{RISK_LABEL[i.risk]}</span>}
                         {i.escutaFeita && !clinical && <span className="at-tag">escuta feita</span>}
                         {needsEscuta && <span className="at-tag is-warn">aguarda escuta</span>}
-                        {desk && pago && <span className="at-tag is-pago">pago ✓</span>}
+                        {desk && pago && <span className="at-tag is-pago"><Check size={12} aria-hidden="true" /> pago</span>}
                         {clinical && i.allergies && !/^(nenhum|nega)/i.test(i.allergies) && <span className="at-tag is-hot">alergia: {i.allergies}</span>}
                       </div>
                       {vitals.length > 0 && (
@@ -481,7 +482,7 @@ export const AdminAtendimentos: React.FC<{
                       )}
                       {nurse && canAct.escuta && LIVE.has(i.status) && i.status !== "in_progress" && (escutaLigada || space === "enfermagem") && (
                         <button type="button" className={`btn btn-sm ${needsEscuta && space === "enfermagem" ? "btn-primary" : "btn-secondary"}`} onClick={() => setEscutaFor(i)} title={i.escutaFeita ? "Rever escuta inicial" : "Fazer escuta inicial"}>
-                          <HeartPulse size={14} /> Escuta{i.escutaFeita ? " ✓" : ""}
+                          <HeartPulse size={14} /> Escuta{i.escutaFeita ? <Check size={13} aria-hidden="true" /> : null}
                         </button>
                       )}
                       {desk && canAct.chamar && (i.status === "waiting" || i.status === "called") && (
@@ -655,7 +656,7 @@ export const AdminAtendimentos: React.FC<{
 
       {toast && (
         <div className="at-toast" role="status">
-          {toast}
+          <Check size={15} aria-hidden="true" /> {toast}
         </div>
       )}
 

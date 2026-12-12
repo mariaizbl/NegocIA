@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Archive, Clock, Globe, Landmark, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { AlertCircle, Archive, CheckCircle2, Clock, Globe, Landmark, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { api, ApiError, formatCurrency, type AdminContextResponse } from "../lib/api";
 import "../styles/equipes.css";
 import "../styles/whatsapp.css";
@@ -318,7 +318,8 @@ export const AdminServicos: React.FC<{ context: AdminContextResponse }> = ({ con
 
       {notice && (
         <div className={`wa-notice wa-notice-${notice.tone} wa-toast`} role={notice.tone === "err" ? "alert" : "status"}>
-          {notice.text}
+          {notice.tone === "err" ? <AlertCircle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
+          <span>{notice.text}</span>
         </div>
       )}
 

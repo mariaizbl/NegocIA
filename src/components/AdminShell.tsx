@@ -9,6 +9,7 @@ import {
   ExternalLink,
   CircleHelp,
   HeartHandshake,
+  Home,
   Kanban,
   Landmark,
   LogOut,
@@ -70,6 +71,13 @@ interface NavDef {
 }
 
 const ALL_NAV_ITEMS: NavDef[] = [
+  {
+    id: "inicio",
+    label: "Início",
+    shortDesc: "Resumo do dia e atalhos da sua área",
+    group: "operacao",
+    icon: Home,
+  },
   {
     id: "dashboard",
     label: "Raio-X do Dia",
@@ -516,7 +524,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({
               type="button"
               className="fx-brand-btn"
               onClick={() => {
-                navigate(adminPathFor("dashboard"));
+                navigate(adminPathFor("inicio"));
                 setMobileOpen(false);
               }}
               title="NegocIA — Raio-X do Dia"

@@ -19,7 +19,7 @@ export const TEAM_DEFAULTS = {
   autoAssign: "off", // off | balanced
   signature: false, // "*Ana:*" antes da mensagem do atendente
   reopenKeepsAttendant: true, // paciente voltou a escrever: volta para quem atendia (senao, fila)
-  closingMessage: "Atendimento finalizado. Se precisar de algo, é só chamar por aqui. 💙",
+  closingMessage: "Atendimento finalizado. Se precisar de algo, é só chamar por aqui.",
 };
 
 export const MANAGER_ROLES = new Set(["owner", "admin"]);

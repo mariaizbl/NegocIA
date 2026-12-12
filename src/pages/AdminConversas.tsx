@@ -666,7 +666,8 @@ export const AdminConversas: React.FC<{ context: AdminContextResponse }> = ({ co
 
       {notice && (
         <div className={`wa-notice wa-notice-${notice.tone} wa-toast`} role={notice.tone === "err" ? "alert" : "status"}>
-          {notice.text}
+          {notice.tone === "err" ? <AlertCircle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
+          <span>{notice.text}</span>
         </div>
       )}
 
@@ -786,7 +787,7 @@ export const AdminConversas: React.FC<{ context: AdminContextResponse }> = ({ co
                     : view === "mine"
                       ? "Nenhuma conversa com você agora."
                       : view === "queue"
-                        ? "Fila vazia. 👌"
+                        ? "Fila vazia."
                         : "Nenhuma conversa neste filtro."}
                 </p>
               </div>

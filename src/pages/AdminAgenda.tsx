@@ -719,9 +719,9 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
         setDrawerMode(null);
       } else if (res.pix?.payload || res.appointment.confirmUrl) {
         setCreatedResult({ appointment: res.appointment, pix: res.pix });
-        showToast("ok", "Agendamento criado com sucesso.");
+        showToast("ok", "Agendamento criado.");
       } else {
-        showToast("ok", "Agendamento criado com sucesso.");
+        showToast("ok", "Agendamento criado.");
         setDrawerMode(null);
       }
     } catch (err) {
@@ -750,7 +750,7 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
       });
       setActiveAppointment(res.appointment);
       setEditingSlot(false);
-      showToast("ok", "Horário reagendado com sucesso.");
+      showToast("ok", "Horário reagendado.");
       await loadAgenda(true);
       onRefreshGlobal();
     } catch (err) {

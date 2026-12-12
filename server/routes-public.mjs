@@ -1085,7 +1085,7 @@ export function createPublicRouter(db) {
         status: "confirmed",
         startsAt: check.startsAt,
         endsAt: check.endsAt,
-        message: "Horario reagendado e confirmado com sucesso.",
+        message: "Horário reagendado e confirmado.",
       });
     }
 

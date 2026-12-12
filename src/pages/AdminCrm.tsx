@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   MessageCircle,
@@ -175,11 +176,8 @@ export const AdminCrm: React.FC<{
     <div className="crm-page">
       <div className="page-head">
         <div>
-          <span className="page-eyebrow">Funil Comercial & Prontuário</span>
-          <h1 className="page-title">CRM Kanban</h1>
-          <p className="page-sub">
-            Arraste pacientes entre etapas, acompanhe o dinheiro em jogo por coluna e abra a Ficha 360° com CID-10 e SIGTAP reais.
-          </p>
+          <h1 className="page-title">Pacientes</h1>
+          <p className="page-sub">Arraste o card para mudar o paciente de etapa. Toque no card para abrir a ficha.</p>
         </div>
         <div className="page-actions">
           <button type="button" className="btn btn-secondary" onClick={loadPatients}>
@@ -197,7 +195,7 @@ export const AdminCrm: React.FC<{
           <input
             className="input"
             type="text"
-            placeholder="Buscar paciente por nome, WhatsApp ou queixa..."
+            placeholder="Buscar por nome, telefone ou queixa"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -240,7 +238,7 @@ export const AdminCrm: React.FC<{
               return (
                 <section
                   key={st.key}
-                  className={`crm-col${dropStage === st.key ? " is-drop-target" : ""}`}
+                  className={`crm-col crm-tone-${stageIdx % 6}${dropStage === st.key ? " is-drop-target" : ""}`}
                   onDragOver={(e) => {
                     e.preventDefault();
                     setDropStage(st.key);
@@ -256,15 +254,30 @@ export const AdminCrm: React.FC<{
                 >
                   <div className="crm-col-head">
                     <div className="crm-col-top">
-                      <span className="crm-col-name">{st.label}</span>
+                      <span className="crm-col-name">
+                        <span className="crm-col-dot" aria-hidden="true" />
+                        {st.label}
+                      </span>
                       <span className="crm-col-count">{colPatients.length}</span>
+                      <button
+                        type="button"
+                        className="crm-col-add"
+                        title={`Novo paciente em ${st.label}`}
+                        aria-label={`Novo paciente em ${st.label}`}
+                        onClick={() => {
+                          setNewForm((f) => ({ ...f, stage: st.key }));
+                          setNewOpen(true);
+                        }}
+                      >
+                        <Plus size={15} aria-hidden="true" />
+                      </button>
                     </div>
                     <div className="crm-col-sum">{formatCurrency(colSum)}</div>
                   </div>
 
                   <div className="crm-col-list">
                     {colPatients.length === 0 ? (
-                      <div className="crm-col-empty">Solte um paciente aqui</div>
+                      <div className="crm-col-empty">Nenhum paciente nesta etapa.</div>
                     ) : (
                       colPatients.map((p) => {
                         const hasAllergy =
@@ -290,15 +303,27 @@ export const AdminCrm: React.FC<{
                               onClick={() => setSelectedPatientId(p.id)}
                             >
                               <div className="crm-card-header">
+                                <span className="crm-card-avatar" aria-hidden="true">
+                                  {p.name
+                                    .trim()
+                                    .split(/\s+/)
+                                    .slice(0, 2)
+                                    .map((parte) => parte[0])
+                                    .join("")
+                                    .toUpperCase()}
+                                </span>
                                 <span className="crm-card-name">{p.name}</span>
                                 <span className="crm-card-value">
                                   {formatCurrency(p.estimatedValueCents || 0)}
                                 </span>
                               </div>
                               <div className="crm-card-meta">
-                                <span>{p.source || "direto"}</span>
+                                <span className="crm-card-source">{p.source || "direto"}</span>
                                 {p.nextAppointmentAt && (
-                                  <span>· Próx: {formatDateBr(p.nextAppointmentAt)}</span>
+                                  <span className="crm-card-next">
+                                    <CalendarClock size={12} aria-hidden="true" />
+                                    Próxima: {formatDateBr(p.nextAppointmentAt)}
+                                  </span>
                                 )}
                               </div>
                               {p.chiefComplaint && (

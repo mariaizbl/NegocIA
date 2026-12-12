@@ -46,7 +46,7 @@ export const AI_SETTINGS_DEFAULTS = {
   instructions: "",
   welcome: {
     enabled: false,
-    text: "Oi, {nome}! 👋 Aqui é da {clinica}. Já vamos te atender. Me conta: como podemos ajudar?",
+    text: "Oi, {nome}! Aqui é da {clinica}. Já vamos te atender. Me conta: como podemos ajudar?",
   },
   away: {
     enabled: false,

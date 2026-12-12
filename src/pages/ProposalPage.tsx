@@ -131,7 +131,7 @@ export const ProposalPage: React.FC<ProposalPageProps> = ({ token }) => {
         tone: "ok",
         text:
           res.message ||
-          "Plano aceito com sucesso! Use o Pix de entrada abaixo para liberar seu cronograma.",
+          "Plano aceito. Use o Pix de entrada abaixo para liberar seu cronograma.",
       });
     } catch (err) {
       setFeedback({

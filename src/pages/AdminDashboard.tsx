@@ -660,13 +660,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {/* Card Especialista / Economia com Sinal Pix (Estilo Medix Doctor Card) */}
           <section className="bento-card bento-doctor-card">
             <div className="bento-doctor-top">
-              <img
-                src={ctx.professionals?.[0]?.avatarUrl || "/clinica/medico-1.webp"}
-                alt={clinic?.name || "Especialista"}
-                width={58}
-                height={58}
-                className="bento-doctor-photo"
-              />
+              {ctx.professionals?.[0]?.avatarUrl ? (
+                <img
+                  src={ctx.professionals[0].avatarUrl}
+                  alt={ctx.professionals[0].name || clinic?.name || "Especialista"}
+                  width={58}
+                  height={58}
+                  className="bento-doctor-photo"
+                />
+              ) : (
+                <span className="bento-doctor-photo bento-doctor-iniciais" aria-hidden="true">
+                  {(ctx.professionals?.[0]?.name || clinic?.name || "C")
+                    .replace(/^(Dra?\.|Clínica)\s+/i, "")
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((p) => p[0])
+                    .join("")
+                    .toUpperCase()}
+                </span>
+              )}
               <div className="bento-doctor-meta">
                 <span className="bento-delta is-lime">Blindagem Pix</span>
                 <h3 className="bento-doctor-name">{clinic?.name || "Clínica Ativa"}</h3>
