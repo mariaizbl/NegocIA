@@ -44,6 +44,7 @@ import { esperaLongaNormal } from "../lib/fila-ordem";
 import { nomeDaForma } from "../lib/pagamento";
 import { SPACES, canSeeClinical, type Access } from "../lib/spaces";
 import { ClinicStat } from "../components/ClinicStat";
+import { BotaoImprimirSenha } from "../components/SenhaPapelzinho";
 import { PatientDrawer360 } from "../components/PatientDrawer360";
 import { RISK_LABEL, escutaPartes } from "../components/FolhaDeRosto";
 import { EXAME_STATUS_LABEL } from "../components/ExamesPanel";
@@ -514,6 +515,21 @@ export const AdminAtendimentos: React.FC<{
                       {i.desfecho?.tipo === "retorno" && <span className="at-wait">retorno {i.desfecho.retornoDias}d</span>}
                     </div>
                     <div className="at-actions">
+                      {desk && canAct.chegou && (i.senha || i.ticket) && LIVE.has(i.status) && (
+                        <BotaoImprimirSenha
+                          dados={{
+                            clinica: context.clinic.name,
+                            senha: i.senha || i.ticket || "",
+                            paciente: i.patient?.name || "Paciente",
+                            profissional: i.professional.name,
+                            procedimento: i.service,
+                            horarioAgendado: i.channel === "demanda" ? undefined : i.time,
+                            chegouEm: i.arrivedAt,
+                            startsAt: i.startsAt,
+                          }}
+                          onBloqueado={() => setErr("O navegador bloqueou a janela de impressão. Libere as janelas deste site e toque em Imprimir senha de novo.")}
+                        />
+                      )}
                       {desk && canAct.chegou && (i.status === "waiting" || i.status === "called") && (
                         <button
                           type="button"
@@ -534,8 +550,11 @@ export const AdminAtendimentos: React.FC<{
                           onClick={() =>
                             void act(i.id, () => api.admin.checkinAppointment(i.id), (r) => {
                               const senha = r.senha || r.ticket || r.appointment.senha || r.appointment.ticket;
+                              // Cai direto na lista de quem está na clínica, onde
+                              // fica o botão Imprimir senha do papelzinho.
+                              setFiltro("clinica");
                               return senha
-                                ? `${i.patient?.name || "Paciente"} na fila. Senha ${senha} — informe ao paciente.`
+                                ? `${i.patient?.name || "Paciente"} na fila. Senha ${senha} — imprima o papelzinho e entregue ao paciente.`
                                 : `${i.patient?.name || "Paciente"} na fila.`;
                             })
                           }
@@ -733,7 +752,7 @@ export const AdminAtendimentos: React.FC<{
           onDone={(name, senha) => {
             setAddOpen(false);
             setFiltro("clinica");
-            setToast(senha ? `${name} entrou na fila. Senha ${senha} — informe ao paciente.` : `${name} entrou na fila.`);
+            setToast(senha ? `${name} entrou na fila. Senha ${senha} — imprima o papelzinho e entregue ao paciente.` : `${name} entrou na fila.`);
             void load();
           }}
         />

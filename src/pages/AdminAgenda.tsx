@@ -52,6 +52,7 @@ import { navigate } from "../lib/router";
 import { compararFila, esperaLongaNormal, minutosEsperando } from "../lib/fila-ordem";
 import { PatientDrawer360 } from "../components/PatientDrawer360";
 import { ProfissionalPicker } from "../components/ProfissionalPicker";
+import { BotaoImprimirSenha, type DadosSenhaPapel } from "../components/SenhaPapelzinho";
 
 interface AdminAgendaProps {
   ctx: AdminContextResponse;
@@ -337,6 +338,21 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
     setToast({ kind, text });
   }, []);
 
+  // Papelzinho da senha (referência HR): só dados de recepção, sem motivo
+  // do preferencial nem dado sensível.
+  const dadosSenhaPapel = (appt: AppointmentItem): DadosSenhaPapel => ({
+    clinica: ctx.clinic.name,
+    senha: appt.senha || appt.ticket || "",
+    paciente: appt.patient?.name || appt.title,
+    profissional: appt.professional?.name,
+    procedimento: appt.service?.name || appt.title,
+    horarioAgendado: appt.channel === "demanda" ? undefined : appt.time,
+    chegouEm: appt.checkedInAt,
+    startsAt: appt.startsAt,
+  });
+  const impressaoBloqueada = () =>
+    showToast("erro", "O navegador bloqueou a janela de impressão. Libere as janelas deste site e toque em Imprimir senha de novo.");
+
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 4200);
@@ -600,8 +616,11 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
     try {
       let msg = "";
       if (action === "checkin") {
-        await api.admin.checkinAppointment(appt.id);
-        msg = `${appt.patient?.name || "Paciente"} marcado na sala de espera.`;
+        const r = await api.admin.checkinAppointment(appt.id);
+        const senha = r.senha || r.ticket || r.appointment.senha || r.appointment.ticket;
+        msg = senha
+          ? `${appt.patient?.name || "Paciente"} na sala de espera. Senha ${senha} — imprima o papelzinho e entregue ao paciente.`
+          : `${appt.patient?.name || "Paciente"} marcado na sala de espera.`;
       } else if (action === "call_tv") {
         const room = destination === "recepcao" ? "Recepção" : appt.professional?.roomName || "Consultório 01";
         await api.admin.callTvAppointment(appt.id, room, destination);
@@ -1207,6 +1226,9 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                     </div>
                   ) : (
                   <div className="ag-wait-actions">
+                    {(appt.senha || appt.ticket) && (appt.status === "waiting" || appt.status === "called") && (
+                      <BotaoImprimirSenha dados={dadosSenhaPapel(appt)} className="ag-step-btn" onBloqueado={impressaoBloqueada} />
+                    )}
                     {(appt.status === "scheduled" || appt.status === "confirmed") && (
                       <>
                         <button
@@ -2546,6 +2568,11 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                                   <UserCheck size={16} />
                                   <span>Chegou na recepção</span>
                                 </button>
+                              )}
+
+                            {(appt.senha || appt.ticket) &&
+                              (appt.status === "waiting" || appt.status === "called" || appt.status === "in_progress") && (
+                                <BotaoImprimirSenha dados={dadosSenhaPapel(appt)} className="btn-secondary ag-btn-h44" onBloqueado={impressaoBloqueada} />
                               )}
 
                             {(appt.status === "waiting" ||

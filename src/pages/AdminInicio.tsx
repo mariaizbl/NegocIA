@@ -41,6 +41,7 @@ import { SPACES, professionalIdOf, type Access } from "../lib/spaces";
 import { adminPathFor, navigate, type AdminSection } from "../lib/router";
 import { fundoDaFaixa, type FundoFaixa } from "../lib/fundos";
 import { compararFila, esperaLongaNormal, minutosEsperando } from "../lib/fila-ordem";
+import { BotaoImprimirSenha } from "../components/SenhaPapelzinho";
 
 interface AdminInicioProps {
   ctx: AdminContextResponse;
@@ -573,6 +574,22 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
                       </button>
                     ) : (
                       conteudo
+                    )}
+                    {podeEncaixar && (i.senha || i.ticket) && (i.status === "waiting" || i.status === "called") && (
+                      <BotaoImprimirSenha
+                        className="btn btn-secondary btn-sm inicio-imprimir-senha"
+                        dados={{
+                          clinica: ctx.clinic.name,
+                          senha: i.senha || i.ticket || "",
+                          paciente: i.patient?.name || "Paciente",
+                          profissional: i.professional?.name,
+                          procedimento: i.service,
+                          horarioAgendado: i.channel === "demanda" ? undefined : i.time,
+                          chegouEm: i.arrivedAt,
+                          startsAt: i.startsAt,
+                        }}
+                        onBloqueado={() => setErro("O navegador bloqueou a janela de impressão. Libere as janelas deste site e toque em Imprimir senha de novo.")}
+                      />
                     )}
                   </li>
                 );

@@ -979,3 +979,10 @@ button.inicio-card:focus-visible,
 @media (max-width: 900px) {
   .inicio-hero-painel { display: none; }
 }
+
+/* Papelzinho da senha na lista da inicial: ao lado do paciente que já chegou. */
+.inicio-imprimir-senha { flex: none; }
+.inicio-lista li > .inicio-paciente-btn { flex: 1 1 auto; width: auto; }
+@media (max-width: 640px) {
+  .inicio-lista li { flex-wrap: wrap; }
+}
