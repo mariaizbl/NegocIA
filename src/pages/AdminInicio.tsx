@@ -9,14 +9,20 @@ import {
   CloudSun,
   Sun,
   ArrowRight,
+  CalendarCheck2,
   CalendarClock,
+  ChartColumn,
   ClipboardList,
+  ClipboardPlus,
+  Flower2,
+  HeartPulse,
   Contact,
   ListOrdered,
   MessageCircle,
   Radar,
   Search,
   Settings,
+  Stethoscope,
   Tv,
   UserPlus,
   Users,
@@ -33,7 +39,7 @@ import {
 } from "../lib/api";
 import { SPACES, professionalIdOf, type Access } from "../lib/spaces";
 import { adminPathFor, navigate, type AdminSection } from "../lib/router";
-import { fundoDaFaixa } from "../lib/fundos";
+import { fundoDaFaixa, type FundoFaixa } from "../lib/fundos";
 import { compararFila, esperaLongaNormal, minutosEsperando } from "../lib/fila-ordem";
 
 interface AdminInicioProps {
@@ -71,6 +77,52 @@ const ATALHOS: Atalho[] = [
   { section: "radar", label: "Recuperação", desc: "Faltas e orçamentos parados", icon: Radar },
   { section: "configuracoes", label: "Configurações", desc: "Equipe e integrações", icon: Settings },
 ];
+
+
+/* Faixa profissional por funcao: painel limpo com grade de agenda, linha
+   de pulso e um icone discreto. Sem personagem, padrao dos sistemas
+   grandes de clinica. Odonto usa SVG proprio (Lucide nao tem dente). */
+const CENA_ICONE: Record<FundoFaixa, React.ComponentType<{ size?: number; strokeWidth?: number }> | null> = {
+  recepcao: CalendarCheck2,
+  medico: Stethoscope,
+  enfermagem: ClipboardPlus,
+  financeiro: ChartColumn,
+  odonto: null,
+  fisio: HeartPulse,
+  estetica: Flower2,
+};
+
+function CenaProfissional({ fundo }: { fundo: FundoFaixa }) {
+  const Icone = CENA_ICONE[fundo];
+  return (
+    <span className="inicio-hero-camada" aria-hidden="true">
+      <span className="inicio-hero-grade" />
+      <span key={fundo} className="inicio-hero-painel">
+        <span className="inicio-hero-painel-topo">
+          <span className="inicio-hero-icone">
+            {Icone ? (
+              <Icone size={30} strokeWidth={1.6} />
+            ) : (
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 5.5c-1.2-1-2.6-1.5-4-1.5C5.4 4 3.5 6 3.5 8.6c0 1.7.7 2.9 1.2 4.4.5 1.6.8 3.4 1 5.1.1 1 .4 2.4 1.4 2.4 1.2 0 1.3-1.7 1.7-2.9.3-1 .8-2.1 1.7-2.1s1.4 1.1 1.7 2.1c.4 1.2.5 2.9 1.7 2.9 1 0 1.3-1.4 1.4-2.4.2-1.7.5-3.5 1-5.1.5-1.5 1.2-2.7 1.2-4.4C20.5 6 18.6 4 16 4c-1.4 0-2.8.5-4 1.5Z" />
+              </svg>
+            )}
+          </span>
+          <span className="inicio-hero-painel-linhas">
+            <i className="is-larga" />
+            <i />
+          </span>
+        </span>
+        <svg className="inicio-hero-pulso" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="0,24 52,24 66,24 76,10 90,36 100,24 150,24 164,24 174,8 188,38 198,24 260,24" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="inicio-hero-agenda">
+          <i /><i /><i /><i /><i /><i />
+        </span>
+      </span>
+    </span>
+  );
+}
 
 function saudacao(): string {
   const h = new Date().getHours();
@@ -405,13 +457,7 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
             </button>
           )}
         </div>
-        <span className="inicio-hero-camada" aria-hidden="true">
-          <img className="inicio-hero-fundo" src={`/fundos/${fundo}-cenario.webp`} alt="" />
-          <img key={fundo} className="inicio-hero-fundo inicio-hero-pessoa" src={`/fundos/${fundo}-pessoa.webp`} alt="" />
-          <span className="inicio-hero-veu" />
-        </span>
-        <span className="inicio-hero-orbe is-um" aria-hidden="true" />
-        <span className="inicio-hero-orbe is-dois" aria-hidden="true" />
+        <CenaProfissional fundo={fundo} />
         {clima && <ClimaEfeito clima={clima} />}
       </header>
 

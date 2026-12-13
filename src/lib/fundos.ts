@@ -1,8 +1,8 @@
 import type { Access } from "./spaces";
 
 /*
- * Fundo da faixa da tela inicial (imagens em public/fundos/, em camadas
- * -cenario.webp e -pessoa.webp). São 7 fundos: recepcao, enfermagem,
+ * Fundo da faixa da tela inicial (painel profissional desenhado em codigo,
+ * sem personagem). São 7 cenas: recepcao, enfermagem,
  * financeiro, medico, odonto, fisio e estetica. Não existe fundo próprio
  * de gestão/suporte: quem entra como gestão vê o financeiro, que é o mais
  * próximo (mesma linguagem de painel/números) — se um dia houver imagem de
