@@ -51,6 +51,7 @@ import {
 import { navigate } from "../lib/router";
 import { compararFila, esperaLongaNormal, minutosEsperando } from "../lib/fila-ordem";
 import { PatientDrawer360 } from "../components/PatientDrawer360";
+import { ProfissionalPicker } from "../components/ProfissionalPicker";
 
 interface AdminAgendaProps {
   ctx: AdminContextResponse;
@@ -2082,19 +2083,13 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                               <label className="field-label" htmlFor="ag-prof">
                                 Profissional
                               </label>
-                              <select
+                              <ProfissionalPicker
                                 id="ag-prof"
-                                className="input"
+                                professionals={professionals}
                                 value={formProfId}
-                                onChange={(e) => setFormProfId(e.target.value)}
+                                onChange={setFormProfId}
                                 required
-                              >
-                                {professionals.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name}
-                                  </option>
-                                ))}
-                              </select>
+                              />
                             </div>
                           </div>
 
@@ -2125,19 +2120,13 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                             <label className="field-label" htmlFor="ag-block-prof">
                               Profissional
                             </label>
-                            <select
+                            <ProfissionalPicker
                               id="ag-block-prof"
-                              className="input"
+                              professionals={professionals}
                               value={formProfId}
-                              onChange={(e) => setFormProfId(e.target.value)}
+                              onChange={setFormProfId}
                               required
-                            >
-                              {professionals.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name}
-                                </option>
-                              ))}
-                            </select>
+                            />
                           </div>
 
                           <div className="ag-field">
@@ -2730,18 +2719,12 @@ export const AdminAgenda: React.FC<AdminAgendaProps> = ({ ctx, onRefreshGlobal, 
                               <label className="field-label" htmlFor="ag-edit-prof">
                                 Profissional
                               </label>
-                              <select
+                              <ProfissionalPicker
                                 id="ag-edit-prof"
-                                className="input"
+                                professionals={professionals}
                                 value={editProfId}
-                                onChange={(e) => setEditProfId(e.target.value)}
-                              >
-                                {professionals.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name}
-                                  </option>
-                                ))}
-                              </select>
+                                onChange={setEditProfId}
+                              />
                             </div>
                             <div className="ag-form-3col">
                               <div className="ag-field">

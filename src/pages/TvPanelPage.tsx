@@ -14,7 +14,9 @@ import { api } from "../lib/api";
 
 interface TvCallItem {
   id: string;
+  /** Senha A001 (normal) / P001 (preferencial). */
   ticket: string;
+  senha?: string | null;
   displayName: string;
   firstName: string;
   room: string;
@@ -131,6 +133,14 @@ function carregarVozes(): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
+// Senha falada dígito a dígito ("A, zero zero um"), para não virar "A um".
+function senhaFalada(ticket: string): string {
+  const m = /^([AP])(\d+)$/.exec(String(ticket || "").trim().toUpperCase());
+  if (!m) return String(ticket || "").replace("-", " ");
+  const digitos = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+  return `${m[1]}, ${m[2].split("").map((d) => digitos[Number(d)]).join(" ")}`;
+}
+
 // Se outra chamada chegar enquanto esperamos as vozes, só a última fala.
 let chamadaAtual = 0;
 
@@ -139,7 +149,7 @@ async function speakAnnouncement(call: TvCallItem): Promise<void> {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const minhaChamada = ++chamadaAtual;
     window.speechSynthesis.cancel();
-    const text = `Senha ${call.ticket.replace("-", " ")}. ${call.firstName || call.displayName}, favor comparecer ao ${call.room || "consultório"}.`;
+    const text = `Senha ${senhaFalada(call.senha || call.ticket)}. ${call.firstName || call.displayName}, favor comparecer ao ${call.room || "consultório"}.`;
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "pt-BR";
     utter.rate = 0.94;
@@ -369,7 +379,8 @@ export const TvPanelPage: React.FC<{ slug: string | null }> = ({ slug }) => {
   const handleTestVoice = () => {
     const sample: TvCallItem = data?.currentCall || {
       id: "test",
-      ticket: "P-01",
+      ticket: "P001",
+      senha: "P001",
       displayName: "Paciente Teste",
       firstName: "Maria",
       room: "Consultório 01",

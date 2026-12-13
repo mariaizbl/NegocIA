@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { origemPublica } from "./security.mjs";
-import { ensureFilaTables, garantirSenhasTv, tvChaveDe } from "./fila.mjs";
+import { ensureFilaTables, formatarSenhaTv, garantirSenhasTv, tvChaveDe } from "./fila.mjs";
 import { preferentialInfo } from "./preferencial.mjs";
 import { compararFila } from "./fila-ordem.mjs";
 import express from "express";
@@ -1916,23 +1916,29 @@ export function createPublicRouter(db) {
       return idade >= 0 && idade <= 130 ? idade : null;
     };
 
-    // Encaixe e retorno entram no telão igual à consulta. A TV mostra o selo
-    // de preferencial, nunca o motivo; o risco só ordena, não é exposto.
-    const withTicket = rows.map((r) => ({
-      id: r.id,
-      ticket: `P-${String(r.tv_ticket || 0).padStart(2, "0")}`,
-      displayName: formatLgpdName(r.patient_name),
-      firstName: String(r.patient_name || "Paciente").trim().split(/\s+/)[0],
-      room: r.called_room || r.professional_room_name || "Consultorio 01",
-      professionalName: r.professional_name,
-      serviceTitle: r.title,
-      startsAt: r.starts_at,
-      status: r.status,
-      checkedInAt: r.checked_in_at,
-      calledAt: r.called_at,
-      preferential: preferentialInfo(idadeDe(r.patient_birth_date), r.patient_preferential_condition).preferential,
-      _risk: r.risk || "",
-    }));
+    // Encaixe e retorno entram no telão igual à consulta. A TV mostra a
+    // senha A001/P001 e o nome, nunca o motivo do preferencial; o risco só
+    // ordena, não é exposto.
+    const withTicket = rows.map((r) => {
+      const preferential = preferentialInfo(idadeDe(r.patient_birth_date), r.patient_preferential_condition).preferential;
+      const senha = formatarSenhaTv(r.tv_ticket, preferential);
+      return {
+        id: r.id,
+        ticket: senha,
+        senha,
+        displayName: formatLgpdName(r.patient_name),
+        firstName: String(r.patient_name || "Paciente").trim().split(/\s+/)[0],
+        room: r.called_room || r.professional_room_name || "Consultorio 01",
+        professionalName: r.professional_name,
+        serviceTitle: r.title,
+        startsAt: r.starts_at,
+        status: r.status,
+        checkedInAt: r.checked_in_at,
+        calledAt: r.called_at,
+        preferential,
+        _risk: r.risk || "",
+      };
+    });
 
     const calledList = withTicket
       .filter((item) => item.status === "called" || item.calledAt)

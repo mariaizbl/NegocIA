@@ -136,6 +136,94 @@ const STAGES = [
 
 type DrawerTab = "folha" | "resumo" | "prontuario" | "exames" | "anexos" | "propostas" | "financeiro";
 
+/** Item de prescrição com campos estruturados; o texto da receita é gerado deles. */
+interface RxItem {
+  drug: string;
+  dose: string;
+  via: string;
+  viaOutra: string;
+  frequencia: string;
+  frequenciaOutra: string;
+  duracaoDias: string;
+  quantidade: string;
+  orientacao: string;
+}
+
+const novoRx = (): RxItem => ({
+  drug: "",
+  dose: "",
+  via: "",
+  viaOutra: "",
+  frequencia: "",
+  frequenciaOutra: "",
+  duracaoDias: "",
+  quantidade: "",
+  orientacao: "",
+});
+
+const VIAS: Array<[string, string]> = [
+  ["VO", "VO — via oral"],
+  ["IM", "IM — intramuscular"],
+  ["IV", "IV — intravenosa"],
+  ["SC", "SC — subcutânea"],
+  ["topica", "Tópica"],
+  ["inalatoria", "Inalatória"],
+  ["outra", "Outra"],
+];
+
+const VIA_TEXTO: Record<string, string> = {
+  VO: "Via oral (VO)",
+  IM: "Via intramuscular (IM)",
+  IV: "Via intravenosa (IV)",
+  SC: "Via subcutânea (SC)",
+  topica: "Uso tópico",
+  inalatoria: "Via inalatória",
+};
+
+const FREQUENCIAS = [
+  "1x ao dia",
+  "2x ao dia",
+  "3x ao dia",
+  "de 4 em 4 horas",
+  "de 6 em 6 horas",
+  "de 8 em 8 horas",
+  "de 12 em 12 horas",
+  "de 24 em 24 horas",
+  "em dias alternados",
+  "uso contínuo",
+  "se necessário (SOS)",
+];
+
+const frase = (s: string) => {
+  const t = s.trim();
+  if (!t) return "";
+  const cap = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?]$/.test(cap) ? cap : `${cap}.`;
+};
+
+/**
+ * Converte o item estruturado no formato já salvo/impresso
+ * (medication/dosage/instructions), para a Receita A4 e o prontuário
+ * continuarem iguais: dose ao lado do medicamento, o resto como orientação.
+ */
+const rxParaSalvar = (r: RxItem) => {
+  const via = r.via === "outra" ? frase(r.viaOutra).replace(/\.$/, "") : VIA_TEXTO[r.via] || "";
+  const frequencia = r.frequencia === "outra" ? r.frequenciaOutra.trim() : r.frequencia;
+  const dias = Math.floor(Number(r.duracaoDias));
+  const duracao = dias > 0 ? `por ${dias} dia${dias > 1 ? "s" : ""}` : "";
+  const uso = [via, frequencia, duracao].filter(Boolean).join(", ");
+  const instructions = [
+    uso ? frase(uso) : "",
+    r.quantidade.trim() ? frase(`Quantidade: ${r.quantidade.trim()}`) : "",
+    frase(r.orientacao),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return { medication: r.drug.trim(), dosage: r.dose.trim(), instructions };
+};
+
+const rxPreenchido = (r: RxItem) => Object.values(r).some((v) => v.trim());
+
 type DesfechoTipo = "liberar" | "retorno" | "encaminhar";
 
 interface SusMatch {
@@ -228,9 +316,7 @@ export const PatientDrawer360: React.FC<{
   // Serviços da clínica que já têm código SUS: atalho para o procedimento mais comum.
   const [clinicSvcs, setClinicSvcs] = useState<Array<{ name: string; code: string; label: string }>>([]);
   const [bodyMarks, setBodyMarks] = useState<BodyMark[]>([]);
-  const [rxItems, setRxItems] = useState<Array<{ drug: string; dosage: string; instructions: string }>>([
-    { drug: "", dosage: "", instructions: "" },
-  ]);
+  const [rxItems, setRxItems] = useState<RxItem[]>([novoRx()]);
 
   // Nova Proposta
   const [propTitle, setPropTitle] = useState("");
@@ -456,7 +542,7 @@ export const PatientDrawer360: React.FC<{
       soap.assessment.trim() ||
       soap.plan.trim() ||
       bodyMarks.length > 0 ||
-      rxItems.some((r) => r.drug.trim()) ||
+      rxItems.some(rxPreenchido) ||
       selectedCid ||
       selectedSigtap,
   );
@@ -474,10 +560,13 @@ export const PatientDrawer360: React.FC<{
       setFeedback({ kind: "err", msg: "Preencha ao menos um campo da evolução, a prescrição ou marque uma região do corpo." });
       return false;
     }
+    // Item de receita preenchido sem o medicamento: avisar em vez de descartar em silêncio.
+    if (rxItems.some((r) => rxPreenchido(r) && !r.drug.trim())) {
+      setFeedback({ kind: "err", msg: "Informe o medicamento de cada item da prescrição, ou apague o item incompleto." });
+      return false;
+    }
     try {
-      const cleanRx = rxItems
-        .filter((r) => r.drug.trim())
-        .map((r) => ({ medication: r.drug.trim(), dosage: r.dosage, instructions: r.instructions }));
+      const cleanRx = rxItems.filter((r) => r.drug.trim()).map(rxParaSalvar);
       await api.admin.addClinicalNote(patient.id, {
         type: soap.type,
         // Liga a evolução a esta consulta: é ela que alimenta Receita/Atestado/Guia/Relatório da barra.
@@ -499,7 +588,7 @@ export const PatientDrawer360: React.FC<{
       setSelectedSigtap(null);
       setCidQuery("");
       setSigtapQuery("");
-      setRxItems([{ drug: "", dosage: "", instructions: "" }]);
+      setRxItems([novoRx()]);
       setBodyMarks([]);
       setFeedback({ kind: "ok", msg: "Evolução registrada no prontuário." });
       await loadPatient();
@@ -629,9 +718,7 @@ export const PatientDrawer360: React.FC<{
         cidLabel: selectedCid?.label || "",
         sigtapCode: selectedSigtap?.code || "",
         sigtapLabel: selectedSigtap?.label || "",
-        prescription: rxItems
-          .filter((r) => r.drug.trim())
-          .map((r) => ({ medication: r.drug.trim(), dosage: r.dosage, instructions: r.instructions })),
+        prescription: rxItems.filter((r) => r.drug.trim()).map(rxParaSalvar),
         bodyMarks,
       }
     : evolucaoDaConsulta
@@ -1204,47 +1291,148 @@ export const PatientDrawer360: React.FC<{
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            onClick={() =>
-                              setRxItems([...rxItems, { drug: "", dosage: "", instructions: "" }])
-                            }
+                            onClick={() => setRxItems([...rxItems, novoRx()])}
                           >
                             <Plus size={13} /> Item
                           </button>
                         </div>
-                        {rxItems.map((rx, idx) => (
-                          <div key={idx} className="p360-rx-row">
-                            <input
-                              className="input"
-                              placeholder="Medicamento"
-                              value={rx.drug}
-                              onChange={(e) => {
-                                const next = [...rxItems];
-                                next[idx] = { ...rx, drug: e.target.value };
-                                setRxItems(next);
+                        {rxItems.map((rx, idx) => {
+                          const set = (patch: Partial<RxItem>) => {
+                            const next = [...rxItems];
+                            next[idx] = { ...rx, ...patch };
+                            setRxItems(next);
+                          };
+                          const previa = rxParaSalvar(rx);
+                          const campo: React.CSSProperties = { flex: "1 1 150px", minWidth: 0 };
+                          return (
+                            <div
+                              key={idx}
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 8,
+                                padding: 10,
+                                border: "1px solid var(--linha)",
+                                borderRadius: "var(--raio-controle)",
+                                backgroundColor: "var(--superficie)",
                               }}
-                            />
-                            <input
-                              className="input"
-                              placeholder="Posologia"
-                              value={rx.dosage}
-                              onChange={(e) => {
-                                const next = [...rxItems];
-                                next[idx] = { ...rx, dosage: e.target.value };
-                                setRxItems(next);
-                              }}
-                            />
-                            <input
-                              className="input"
-                              placeholder="Orientação"
-                              value={rx.instructions}
-                              onChange={(e) => {
-                                const next = [...rxItems];
-                                next[idx] = { ...rx, instructions: e.target.value };
-                                setRxItems(next);
-                              }}
-                            />
-                          </div>
-                        ))}
+                            >
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                                <input
+                                  className="input"
+                                  style={{ flex: "2 1 220px", minWidth: 0 }}
+                                  placeholder="Medicamento"
+                                  aria-label={`Medicamento do item ${idx + 1}`}
+                                  value={rx.drug}
+                                  onChange={(e) => set({ drug: e.target.value })}
+                                />
+                                <input
+                                  className="input"
+                                  style={campo}
+                                  placeholder="Dose (ex.: 500 mg, 1 comprimido)"
+                                  aria-label={`Dose do item ${idx + 1}`}
+                                  value={rx.dose}
+                                  onChange={(e) => set({ dose: e.target.value })}
+                                />
+                                {rxItems.length > 1 && (
+                                  <button
+                                    type="button"
+                                    className="negocia-icon-btn"
+                                    aria-label={`Remover item ${idx + 1} da prescrição`}
+                                    title="Remover item"
+                                    onClick={() => setRxItems(rxItems.filter((_, i) => i !== idx))}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                )}
+                              </div>
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                                <select
+                                  className="input"
+                                  style={campo}
+                                  aria-label={`Via do item ${idx + 1}`}
+                                  value={rx.via}
+                                  onChange={(e) => set({ via: e.target.value })}
+                                >
+                                  <option value="">Via</option>
+                                  {VIAS.map(([v, l]) => (
+                                    <option key={v} value={v}>
+                                      {l}
+                                    </option>
+                                  ))}
+                                </select>
+                                {rx.via === "outra" && (
+                                  <input
+                                    className="input"
+                                    style={campo}
+                                    placeholder="Qual via"
+                                    aria-label={`Outra via do item ${idx + 1}`}
+                                    value={rx.viaOutra}
+                                    onChange={(e) => set({ viaOutra: e.target.value })}
+                                  />
+                                )}
+                                <select
+                                  className="input"
+                                  style={{ flex: "1 1 180px", minWidth: 0 }}
+                                  aria-label={`Frequência do item ${idx + 1}`}
+                                  value={rx.frequencia}
+                                  onChange={(e) => set({ frequencia: e.target.value })}
+                                >
+                                  <option value="">Frequência / intervalo</option>
+                                  {FREQUENCIAS.map((f) => (
+                                    <option key={f} value={f}>
+                                      {f}
+                                    </option>
+                                  ))}
+                                  <option value="outra">Outra</option>
+                                </select>
+                                {rx.frequencia === "outra" && (
+                                  <input
+                                    className="input"
+                                    style={campo}
+                                    placeholder="Qual frequência"
+                                    aria-label={`Outra frequência do item ${idx + 1}`}
+                                    value={rx.frequenciaOutra}
+                                    onChange={(e) => set({ frequenciaOutra: e.target.value })}
+                                  />
+                                )}
+                                <input
+                                  className="input mono"
+                                  style={{ flex: "0 1 130px", minWidth: 0 }}
+                                  type="number"
+                                  min={1}
+                                  max={365}
+                                  placeholder="Duração (dias)"
+                                  aria-label={`Duração em dias do item ${idx + 1}`}
+                                  value={rx.duracaoDias}
+                                  onChange={(e) => set({ duracaoDias: e.target.value })}
+                                />
+                                <input
+                                  className="input"
+                                  style={campo}
+                                  placeholder="Quantidade (ex.: 21 comprimidos)"
+                                  aria-label={`Quantidade do item ${idx + 1}`}
+                                  value={rx.quantidade}
+                                  onChange={(e) => set({ quantidade: e.target.value })}
+                                />
+                              </div>
+                              <input
+                                className="input"
+                                placeholder="Orientação (ex.: tomar após as refeições)"
+                                aria-label={`Orientação do item ${idx + 1}`}
+                                value={rx.orientacao}
+                                onChange={(e) => set({ orientacao: e.target.value })}
+                              />
+                              {previa.medication && (previa.dosage || previa.instructions) && (
+                                <p className="field-hint" style={{ margin: 0 }}>
+                                  Na receita: <strong>{previa.medication}</strong>
+                                  {previa.dosage ? ` — ${previa.dosage}` : ""}
+                                  {previa.instructions ? `. ${previa.instructions}` : ""}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </form>
 
@@ -1335,6 +1523,13 @@ export const PatientDrawer360: React.FC<{
                                   <strong>P:</strong> {n.plan}
                                 </div>
                               )}
+                              {(n.prescription || []).map((r, i) => (
+                                <div key={i} className="p360-soap-line">
+                                  <strong>Rx:</strong> {r.medication || r.drug}
+                                  {r.dosage ? ` — ${r.dosage}` : ""}
+                                  {r.instructions ? `. ${r.instructions}` : ""}
+                                </div>
+                              ))}
                             </div>
                           </div>
                         ))

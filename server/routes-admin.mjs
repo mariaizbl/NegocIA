@@ -5,7 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { createActiveClinicMiddleware, createRequireAuth, hasClinicalAccess, listClinicsForUser } from "./auth.mjs";
-import { CLINICAL_PATIENT_BODY_FIELDS, garantirSenhasTv } from "./fila.mjs";
+import { CLINICAL_PATIENT_BODY_FIELDS, formatarSenhaTv, garantirSenhasTv } from "./fila.mjs";
 import { recusaChegouOuChamar } from "./fila-ordem.mjs";
 import {
   makeId,
@@ -334,7 +334,18 @@ function formatAppointmentRow(row, baseOrigin = "", clinicName = "") {
     whatsappMessage += ` (sinal de ${formatMoneyBr(row.deposit_cents)} abatido integralmente no atendimento).`;
   }
 
+  const idade = idadeDoPaciente(row.patient_birth_date);
+  const pref = preferentialInfo(idade, row.patient_preferential_condition);
+  // Senha A001/P001 derivada do número estável do dia; senha de outro dia
+  // (remarcado) não vale. Antes da chegada pode vir null.
+  const senha =
+    row.tv_ticket_day === String(row.starts_at || "").slice(0, 10)
+      ? formatarSenhaTv(row.tv_ticket, pref.preferential)
+      : null;
+
   return {
+    ticket: senha,
+    senha,
     id: row.id,
     clinicId: row.clinic_id,
     patientId: row.patient_id || null,
@@ -386,9 +397,9 @@ function formatAppointmentRow(row, baseOrigin = "", clinicName = "") {
           stage: row.patient_stage || "",
           allergies: row.patient_allergies || "",
           birthDate: row.patient_birth_date || "",
-          age: idadeDoPaciente(row.patient_birth_date),
+          age: idade,
           // Preferencial por criterio: 60+ automatico ou condicao cadastrada na ficha.
-          ...preferentialInfo(idadeDoPaciente(row.patient_birth_date), row.patient_preferential_condition),
+          ...pref,
         }
       : null,
     professional: {
@@ -1874,6 +1885,11 @@ export function createAdminRouter(db) {
       clinic.id,
     );
 
+    // Chegada/chamada por este caminho também garante a senha do dia.
+    if (nextStatus === "waiting" || nextStatus === "called") {
+      garantirSenhasTv(db, clinic.id, String(nextStartsIso || "").slice(0, 10));
+    }
+
     if (current.patient_id) {
       if (nextStatus === "completed") {
         db.prepare("UPDATE patients SET last_visit_at = ?, updated_at = ? WHERE id = ?").run(
@@ -2005,6 +2021,11 @@ export function createAdminRouter(db) {
       WHERE id = ?
     `).run(status, confirmedAt, checkedInAt, calledAt, calledRoom, nowIso, current.id);
 
+    // Chegada/chamada por este caminho também garante a senha do dia.
+    if (status === "waiting" || status === "called") {
+      garantirSenhasTv(db, clinic.id, String(current.starts_at || "").slice(0, 10));
+    }
+
     if (current.patient_id) {
       if (status === "completed") {
         db.prepare("UPDATE patients SET last_visit_at = ?, updated_at = ? WHERE id = ?").run(
@@ -2074,6 +2095,7 @@ export function createAdminRouter(db) {
         WHERE id = ?
       `).run(nowIso, nowIso, nowIso, current.id);
     }
+    // Chegada gera (ou mantém) a senha A001/P001 para a recepção informar.
     garantirSenhasTv(db, clinic.id, String(current.starts_at || "").slice(0, 10));
 
     if (current.patient_id) {
@@ -2105,7 +2127,8 @@ export function createAdminRouter(db) {
       checkedInAt: current.checked_in_at || nowIso,
     });
 
-    return res.json({ appointment: formatAppointmentRow(updatedRow, baseOrigin, clinic.name) });
+    const appointment = formatAppointmentRow(updatedRow, baseOrigin, clinic.name);
+    return res.json({ appointment, ticket: appointment.ticket, senha: appointment.senha });
   });
 
 
@@ -2230,6 +2253,8 @@ export function createAdminRouter(db) {
       appointment: formatted,
       tvCall: {
         appointmentId: current.id,
+        ticket: formatted.ticket,
+        senha: formatted.senha,
         roomName,
         professionalName: prof?.name || "",
         calledAt: nowIso,

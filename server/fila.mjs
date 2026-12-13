@@ -151,12 +151,33 @@ function idadePaciente(birthDate) {
   return idade >= 0 && idade <= 130 ? idade : null;
 }
 
+/**
+ * Senha de atendimento exibida para o paciente: prefixo A (normal) ou P
+ * (preferencial por critério) + número estável do dia com 3 dígitos
+ * (A001, P001). O número é o tv_ticket já gravado; só o prefixo deriva do
+ * critério atual, sem expor o motivo. Sem número válido, não há senha.
+ */
+export function formatarSenhaTv(tvTicket, preferential) {
+  const numero = Number(tvTicket);
+  if (!Number.isInteger(numero) || numero < 1) return null;
+  return `${preferential ? "P" : "A"}${String(numero).padStart(3, "0")}`;
+}
+
 function formatFila(row, req) {
   const clinical = hasClinicalAccess(req);
   const money = hasAccess(req, "recepcao");
   const desfecho = safeJsonParse(row.desfecho_json, {});
+  const idade = idadePaciente(row.patient_birth_date);
+  const pref = preferentialInfo(idade, row.patient_preferential_condition);
+  // Senha de outro dia (remarcado) não vale para este atendimento.
+  const senha =
+    row.tv_ticket_day === String(row.starts_at || "").slice(0, 10)
+      ? formatarSenhaTv(row.tv_ticket, pref.preferential)
+      : null;
   return {
     id: row.id,
+    ticket: senha,
+    senha,
     time: String(row.starts_at || "").slice(11, 16),
     startsAt: row.starts_at,
     status: row.status,
@@ -172,8 +193,8 @@ function formatFila(row, req) {
           id: row.patient_id,
           name: row.patient_name || "",
           phone: row.patient_phone || "",
-          age: idadePaciente(row.patient_birth_date),
-          ...preferentialInfo(idadePaciente(row.patient_birth_date), row.patient_preferential_condition),
+          age: idade,
+          ...pref,
         }
       : null,
     professional: { id: row.professional_id, name: row.professional_name || "", room: row.professional_room || "" },
@@ -381,6 +402,9 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
 
   router.get("/fila", (req, res) => {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || "")) ? String(req.query.date) : getSaoPauloTodayDateStr();
+    // Quem já chegou (por qualquer caminho) tem senha para a recepção
+    // informar; a numeração é a mesma estável do check-in/encaixe/TV.
+    garantirSenhasTv(db, req.clinic.id, date);
     let rows = db
       .prepare(`${FILA_SELECT} WHERE a.clinic_id = ? AND a.kind != 'block' AND a.status != 'cancelled' AND substr(a.starts_at, 1, 10) = ? ORDER BY a.starts_at ASC`)
       .all(req.clinic.id, date);

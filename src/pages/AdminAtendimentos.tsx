@@ -188,11 +188,11 @@ export const AdminAtendimentos: React.FC<{
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const act = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
+  const act = async <T,>(key: string, fn: () => Promise<T>, ok?: string | ((result: T) => string)) => {
     setBusy(key);
     try {
-      await fn();
-      if (ok) setToast(ok);
+      const result = await fn();
+      if (ok) setToast(typeof ok === "function" ? ok(result) : ok);
       await load();
     } catch (e) {
       // Aviso sóbrio do servidor (ex.: tela velha em atendimento encerrado)
@@ -246,7 +246,7 @@ export const AdminAtendimentos: React.FC<{
 
   const atender = async (i: FilaItem) => {
     if (!i.patient) return;
-    await act(i.id, () => (i.status === "in_progress" ? Promise.resolve() : api.fila.iniciar(i.id)));
+    await act(i.id, () => (i.status === "in_progress" ? Promise.resolve({ item: i }) : api.fila.iniciar(i.id)));
     navigate(`/admin/atendimentos/${encodeURIComponent(i.id)}`);
   };
 
@@ -274,6 +274,12 @@ export const AdminAtendimentos: React.FC<{
     }
     return (
       <div className="page at-page at-page-atend">
+        {(item.senha || item.ticket) && (
+          <p className="at-senha-atend" aria-label={`Senha de atendimento ${item.senha || item.ticket}`}>
+            <span className="at-tag is-senha">Senha {item.senha || item.ticket}</span>
+            <span>{item.patient.name} · mesma senha da recepção e do painel</span>
+          </p>
+        )}
         <PatientDrawer360
           asPage
           patientId={item.patient.id}
@@ -469,6 +475,11 @@ export const AdminAtendimentos: React.FC<{
                           {i.service} · {i.professional.name}
                         </span>
                         {i.risk && <span className={`at-risk-tag r-${i.risk}`}>{RISK_LABEL[i.risk]}</span>}
+                        {(i.senha || i.ticket) && LIVE.has(i.status) && (
+                          <span className="at-tag is-senha" title="Senha de atendimento para informar ao paciente">
+                            Senha {i.senha || i.ticket}
+                          </span>
+                        )}
                         {i.patient?.preferential && (
                           <span className="at-tag is-preferencial">
                             <Accessibility size={12} aria-hidden="true" /> Preferencial
@@ -516,7 +527,19 @@ export const AdminAtendimentos: React.FC<{
                         </button>
                       )}
                       {desk && canAct.chegou && (i.status === "scheduled" || i.status === "confirmed") && (
-                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy === i.id} onClick={() => void act(i.id, () => api.admin.checkinAppointment(i.id), `${i.patient?.name || "Paciente"} na fila.`)}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={busy === i.id}
+                          onClick={() =>
+                            void act(i.id, () => api.admin.checkinAppointment(i.id), (r) => {
+                              const senha = r.senha || r.ticket || r.appointment.senha || r.appointment.ticket;
+                              return senha
+                                ? `${i.patient?.name || "Paciente"} na fila. Senha ${senha} — informe ao paciente.`
+                                : `${i.patient?.name || "Paciente"} na fila.`;
+                            })
+                          }
+                        >
                           <LogIn size={14} /> Chegou
                         </button>
                       )}
@@ -707,10 +730,10 @@ export const AdminAtendimentos: React.FC<{
           context={context}
           inicial={encaixeInicial || undefined}
           onClose={() => setAddOpen(false)}
-          onDone={(name) => {
+          onDone={(name, senha) => {
             setAddOpen(false);
             setFiltro("clinica");
-            setToast(`${name} entrou na fila.`);
+            setToast(senha ? `${name} entrou na fila. Senha ${senha} — informe ao paciente.` : `${name} entrou na fila.`);
             void load();
           }}
         />
@@ -785,7 +808,7 @@ const AddFilaModal: React.FC<{
   context: AdminContextResponse;
   inicial?: { busca?: string; paciente?: { id: string; name: string } | null };
   onClose: () => void;
-  onDone: (name: string) => void;
+  onDone: (name: string, senha?: string | null) => void;
 }> = ({ context, inicial, onClose, onDone }) => {
   const [q, setQ] = useState(inicial?.busca || "");
   const [results, setResults] = useState<Array<{ id: string; name: string; phone: string }>>([]);
@@ -823,7 +846,7 @@ const AddFilaModal: React.FC<{
         ? { patientId: picked.id, professionalId: profId, serviceId: serviceId || undefined, queixa: motivo }
         : { name: novo.name || q, phone: novo.phone, professionalId: profId, serviceId: serviceId || undefined, queixa: motivo };
       const r = await api.fila.add(body);
-      onDone(r.item.patient?.name || "Paciente");
+      onDone(r.item.patient?.name || "Paciente", r.item.senha || r.item.ticket);
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : "Não deu para adicionar.");
       setBusy(false);

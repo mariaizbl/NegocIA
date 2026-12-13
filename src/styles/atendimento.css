@@ -37,6 +37,24 @@
 .at-wait { color: var(--tinta-3); font-size: 14px; }
 /* Selo de preferencial na Minha fila: sem mostrar o motivo. */
 .at-tag.is-preferencial { background: rgba(150, 117, 255, 0.18); color: var(--info); }
+/* Senha de atendimento (A001/P001) para a recepção informar ao paciente. */
+.at-tag.is-senha {
+  background: var(--rebaixo);
+  color: var(--tinta-1);
+  border: 1px solid var(--linha-forte, var(--linha));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+/* Continuidade da senha ao abrir o atendimento (recepção, painel, consultório). */
+.at-senha-atend {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-4);
+  color: var(--tinta-2);
+  font-size: 14px;
+}
 .at-missing {
   display: flex;
   align-items: center;

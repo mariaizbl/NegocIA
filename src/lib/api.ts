@@ -214,6 +214,9 @@ export interface Escuta {
 
 export interface FilaItem {
   id: string;
+  /** Senha de atendimento A001 (normal) / P001 (preferencial); null antes de gerar. */
+  ticket: string | null;
+  senha: string | null;
   time: string;
   startsAt: string;
   status: FilaStatus;
@@ -1506,6 +1509,9 @@ export type AppointmentKind = "consultation" | "return" | "fit_in" | "block";
 
 export interface AppointmentItem {
   id: string;
+  /** Senha de atendimento A001 (normal) / P001 (preferencial); null antes da chegada. */
+  ticket?: string | null;
+  senha?: string | null;
   clinicId: string;
   patientId: string | null;
   professionalId: string;
@@ -1596,6 +1602,9 @@ export interface AppointmentsListResponse {
 
 export interface AppointmentMutationResponse {
   appointment: AppointmentItem;
+  /** Senha gerada no check-in (A001/P001), quando a resposta é de chegada. */
+  ticket?: string | null;
+  senha?: string | null;
   pix?: {
     txid: string;
     payload: string;
@@ -1603,6 +1612,8 @@ export interface AppointmentMutationResponse {
   } | null;
   tvCall?: {
     appointmentId: string;
+    ticket?: string | null;
+    senha?: string | null;
     roomName: string;
     professionalName: string;
     calledAt: string;

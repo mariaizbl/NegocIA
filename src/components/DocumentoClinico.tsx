@@ -370,8 +370,12 @@ export const DocumentoClinico: React.FC<{
                       <li key={i}>
                         <div className="dc-rx-linha">
                           <strong>{r.medication || r.drug}</strong>
-                          <span className="dc-rx-fio" aria-hidden="true" />
-                          <span>{r.dosage}</span>
+                          {r.dosage && (
+                            <>
+                              <span className="dc-rx-fio" aria-hidden="true" />
+                              <span>{r.dosage}</span>
+                            </>
+                          )}
                         </div>
                         {r.instructions && <p>{r.instructions}</p>}
                       </li>
@@ -456,7 +460,8 @@ export const DocumentoClinico: React.FC<{
                     <h2>Prescrição</h2>
                     {rx.map((r, i) => (
                       <p key={i}>
-                        {i + 1}. <strong>{r.medication || r.drug}</strong> — {r.dosage}
+                        {i + 1}. <strong>{r.medication || r.drug}</strong>
+                        {r.dosage ? ` — ${r.dosage}` : ""}
                         {r.instructions ? `. ${r.instructions}` : ""}
                       </p>
                     ))}
