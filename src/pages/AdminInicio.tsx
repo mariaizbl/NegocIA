@@ -90,86 +90,6 @@ function iniciais(name: string): string {
   return (partes[0][0] + (partes[1]?.[0] || "")).toUpperCase();
 }
 
-/** Bichinho animado próprio em SVG, discreto, para animar a equipe. */
-function Mascote() {
-  return (
-    <svg className="inicio-mascote" viewBox="0 0 96 96" role="img" aria-label="Mascote do NegocIA acenando">
-      <g className="inicio-mascote-corpo">
-        <path d="M70 52c10-4 16-12 17-22" fill="none" stroke="var(--marca-ia)" strokeWidth="7" strokeLinecap="round" className="inicio-mascote-braco" />
-        <rect x="18" y="22" width="56" height="56" rx="26" fill="var(--ilustra-jaleco)" stroke="var(--marca-ia)" strokeWidth="3" />
-        <rect x="30" y="58" width="32" height="14" rx="7" fill="var(--info-suave)" opacity="0.85" />
-        <g className="inicio-mascote-olhos">
-          <circle cx="38" cy="46" r="4.5" fill="var(--info)" />
-          <circle cx="54" cy="46" r="4.5" fill="var(--info)" />
-        </g>
-        <path d="M40 56c4 3 8 3 12 0" fill="none" stroke="var(--info)" strokeWidth="3" strokeLinecap="round" />
-        <path d="M46 22c0-7 5-11 11-12" fill="none" stroke="var(--marca-ia)" strokeWidth="5" strokeLinecap="round" />
-        <circle cx="59" cy="10" r="5" fill="var(--marca-ia)" />
-      </g>
-    </svg>
-  );
-}
-
-
-/** Bichinhos pequenos brincando com coisas de medico, embaixo do numero. */
-function Bichinhos() {
-  return (
-    <svg className="inicio-bichinhos" viewBox="0 0 260 92" role="img" aria-label="Bichinhos brincando com estetoscópio e prancheta">
-      <ellipse cx="130" cy="84" rx="112" ry="6" fill="var(--info-suave)" opacity="0.7" />
-      {/* gatinho com estetoscopio */}
-      <g className="inicio-bichinho is-gato">
-        <path d="M38 34l-6-14 14 7M70 34l6-14-14 7" fill="#f4b183" stroke="#d98a4b" strokeWidth="2" strokeLinejoin="round" />
-        <circle cx="54" cy="48" r="24" fill="#f8c79b" stroke="#d98a4b" strokeWidth="2" />
-        <g className="inicio-bichinho-olhos is-gato">
-          <circle cx="46" cy="46" r="3" fill="var(--info)" />
-          <circle cx="62" cy="46" r="3" fill="var(--info)" />
-        </g>
-        <path d="M50 54c3 2 5 2 8 0" fill="none" stroke="#d98a4b" strokeWidth="2" strokeLinecap="round" />
-        <g className="inicio-bichinho-esteto">
-          <path d="M40 62c0 10 6 16 14 16s14-6 14-16" fill="none" stroke="var(--marca-ia)" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="68" cy="80" r="5" fill="var(--superficie)" stroke="var(--marca-ia)" strokeWidth="3" />
-        </g>
-      </g>
-      {/* coelhinho com cruz medica */}
-      <g className="inicio-bichinho is-coelho">
-        <g className="inicio-bichinho-orelha is-esquerda">
-          <ellipse cx="118" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(-10 118 18)" />
-          <ellipse cx="118" cy="20" rx="3" ry="10" fill="#f6c9d8" transform="rotate(-10 118 20)" />
-        </g>
-        <g className="inicio-bichinho-orelha is-direita">
-          <ellipse cx="140" cy="18" rx="7" ry="16" fill="#e7defa" stroke="var(--marca-ia)" strokeWidth="2" transform="rotate(10 140 18)" />
-          <ellipse cx="140" cy="20" rx="3" ry="10" fill="#f6c9d8" transform="rotate(10 140 20)" />
-        </g>
-        <circle cx="129" cy="52" r="23" fill="#f3efff" stroke="var(--marca-ia)" strokeWidth="2" />
-        <g className="inicio-bichinho-olhos is-coelho">
-          <circle cx="121" cy="50" r="3" fill="var(--info)" />
-          <circle cx="137" cy="50" r="3" fill="var(--info)" />
-        </g>
-        <path d="M125 58c3 2 5 2 8 0" fill="none" stroke="var(--marca-ia)" strokeWidth="2" strokeLinecap="round" />
-        <g className="inicio-bichinho-braco">
-          <path d="M148 58c8-2 13-7 15-14" fill="none" stroke="var(--marca-ia)" strokeWidth="5" strokeLinecap="round" />
-        </g>
-        <path d="M129 64v12M123 70h12" stroke="#e05b7a" strokeWidth="5" strokeLinecap="round" />
-      </g>
-      {/* passarinho com prancheta */}
-      <g className="inicio-bichinho is-passaro">
-        <circle cx="204" cy="50" r="22" fill="#bfe3f2" stroke="#5aa7c7" strokeWidth="2" />
-        <path className="inicio-bichinho-topete" d="M196 30c2-7 8-10 14-9" fill="none" stroke="#5aa7c7" strokeWidth="4" strokeLinecap="round" />
-        <g className="inicio-bichinho-olhos is-passaro">
-          <circle cx="197" cy="48" r="3" fill="var(--info)" />
-          <circle cx="211" cy="48" r="3" fill="var(--info)" />
-        </g>
-        <path className="inicio-bichinho-asa" d="M186 58c-7 2-11 8-11 15 7 1 13-2 16-8z" fill="#8fd0ea" stroke="#5aa7c7" strokeWidth="2" strokeLinejoin="round" />
-        <path d="M200 55l8 3-8 3z" fill="#f2a541" />
-        <g className="inicio-bichinho-prancheta">
-          <rect x="218" y="56" width="24" height="30" rx="4" fill="var(--superficie)" stroke="#5aa7c7" strokeWidth="2" transform="rotate(8 230 71)" />
-          <path d="M224 66h12M224 73h12M224 80h8" stroke="#5aa7c7" strokeWidth="2" strokeLinecap="round" />
-        </g>
-      </g>
-    </svg>
-  );
-}
-
 interface Clima {
   temp: number;
   codigo: number;
@@ -493,9 +413,6 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
         <span className="inicio-hero-orbe is-um" aria-hidden="true" />
         <span className="inicio-hero-orbe is-dois" aria-hidden="true" />
         {clima && <ClimaEfeito clima={clima} />}
-        <div className="inicio-hero-arte" aria-hidden="false">
-          <Mascote />
-        </div>
       </header>
 
       {erro && (
@@ -520,32 +437,26 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
               </small>
             </div>
           </div>
-          <div className="inicio-bichinhos-area">
-            <span className="inicio-bichinhos-cena" aria-hidden="false">
-              <span className="inicio-bichinhos-blob" aria-hidden="true" />
-              <Bichinhos />
-            </span>
-            {podeFila && (
-            <p className="inicio-resumo-fila">
-              {proximoFila
-                ? <>Próximo da fila: <strong>{proximoFila.patient?.name || "Paciente"}</strong> às {proximoFila.time}{proximoFila.patient?.preferential ? ` · Preferencial${proximoFila.patient.preferentialReason ? ` · ${proximoFila.patient.preferentialReason}` : ""}` : ""}. </>
-                : "Ninguém aguardando agora. "}
-              {preferenciaisAguardando > 0
-                ? `${preferenciaisAguardando} preferencia${preferenciaisAguardando === 1 ? "l" : "is"} aguardando.`
-                : "Nenhum preferencial aguardando."}
-              {esperaLonga.length > 0 && (
-                <>
-                  {" "}
-                  <span className="inicio-espera-longa">
-                    {esperaLonga[0].patient?.name || "Paciente"} esperando há{" "}
-                    {minutosEsperando(esperaLonga[0].arrivedAt)} min
-                    {esperaLonga.length > 1 ? ` (e mais ${esperaLonga.length - 1})` : ""}.
-                  </span>
-                </>
-              )}
-            </p>
-            )}
-          </div>
+          {podeFila && (
+            <div className="inicio-resumo-fila">
+              <p>
+                {proximoFila
+                  ? <>Próximo da fila: <strong>{proximoFila.patient?.name || "Paciente"}</strong> às {proximoFila.time}{proximoFila.patient?.preferential ? ` · Preferencial${proximoFila.patient.preferentialReason ? ` · ${proximoFila.patient.preferentialReason}` : ""}` : ""}.</>
+                  : "Ninguém aguardando agora."}
+              </p>
+              <dl className="inicio-resumo-linhas">
+                <div><dt>Aguardando</dt><dd>{aguardando}</dd></div>
+                <div><dt>Em atendimento</dt><dd>{emAtendimento}</dd></div>
+                <div><dt>Preferenciais aguardando</dt><dd>{preferenciaisAguardando}</dd></div>
+                {esperaLonga.length > 0 && (
+                  <div>
+                    <dt>Espera mais longa</dt>
+                    <dd className="inicio-espera-longa">{minutosEsperando(esperaLonga[0].arrivedAt)} min</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          )}
         </div>
 
         <div className="inicio-chegou">
