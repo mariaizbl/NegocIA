@@ -590,6 +590,9 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
     // Tela velha não ressuscita atendimento encerrado nem apaga a chegada original.
     const recusa = recusaChegouOuChamar(a.status, "chamar na TV");
     if (recusa) return res.status(409).json({ error: recusa, code: "ALREADY_CLOSED" });
+    if (String(toSaoPauloIso(a.starts_at) || "").slice(0, 10) !== getSaoPauloTodayDateStr()) {
+      return res.status(409).json({ error: "Esta consulta não é de hoje, então não entra na TV de hoje.", code: "NOT_TODAY" });
+    }
     if (!["waiting", "called", "confirmed", "scheduled"].includes(a.status)) {
       return res.status(409).json({ error: "Este paciente não está aguardando.", code: "INVALID_STATE" });
     }
@@ -762,7 +765,7 @@ export function createFilaRouter(db, { requireAuth, activeClinic, examesDir, ai 
 
   /** Caixa de hoje da recepcao: o que entrou hoje, por forma de pagamento, para fechar a gaveta no fim do dia. */
   router.get("/caixa/hoje", (req, res) => {
-    if (!hasAccess(req, "recepcao")) return deny(res);
+    if (!hasAccess(req, "recepcao", "financeiro")) return deny(res);
     const today = getSaoPauloTodayDateStr();
     const rows = db
       .prepare(`

@@ -2086,6 +2086,11 @@ export function createAdminRouter(db) {
     // hora original de chegada nunca é apagada por um segundo "Chegou".
     const recusa = recusaChegouOuChamar(current.status, "marcar a chegada");
     if (recusa) return res.status(409).json({ error: recusa, code: "ALREADY_CLOSED" });
+    // Chegada só no dia da consulta: marcar amanhã gera senha que a fila e a
+    // TV de hoje não mostram, e o paciente fica chamado no vazio.
+    if (String(toSaoPauloIso(current.starts_at) || "").slice(0, 10) !== getSaoPauloTodayDateStr()) {
+      return res.status(409).json({ error: "Esta consulta não é de hoje. A chegada só é marcada no dia da consulta; para atender hoje, use um encaixe.", code: "NOT_TODAY" });
+    }
 
     const nowIso = new Date().toISOString();
     if (current.status !== "waiting" && current.status !== "called") {

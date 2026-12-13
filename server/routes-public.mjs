@@ -1965,7 +1965,7 @@ export function createPublicRouter(db) {
 
     const semRisco = (item) => {
       if (!item) return item;
-      const { _risk, ...resto } = item;
+      const { _risk, preferential, ...resto } = item;
       return resto;
     };
 
