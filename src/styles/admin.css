@@ -1007,11 +1007,10 @@ html.sem-transicao *::after {
 }
 
 /* ==========================================================================
-   AUTHGATE — LOGIN CENTRAL SOBRE O BANNER
-   Banner largo (recepcao a esquerda, medico a direita, centro livre) como
-   arte de fundo em tela cheia; formulario limpo em card de vidro no centro.
-   A largura do banner e limitada para nao cortar os personagens: o fundo
-   lilas da tela casa com as bordas da ilustracao, sem emenda visivel.
+   AUTHGATE — LOGIN FORMAL DE SITE SERIO
+   Painel com a arte seria (estetoscopio sobre pedestal, agenda e
+   indicadores) de um lado, formulario limpo do outro. Sem personagem
+   fofo, sem invencao: e o login formal que a Maria aprovou.
    ========================================================================== */
 
 .auth-stage {
@@ -1019,76 +1018,81 @@ html.sem-transicao *::after {
   isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--sp-6) var(--sp-4);
-  overflow-x: clip;
-  /* Cor das bordas da ilustracao: a faixa do banner some no fundo */
-  background-color: #f2eafd;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  background: var(--superficie);
 }
 
-.auth-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: url("/login-banner.webp") center center / min(112%, 210dvh) auto no-repeat;
-}
-
-[data-theme="dark"] .auth-stage {
-  background: linear-gradient(180deg, #171233 0%, #100c26 55%, #0b0820 100%);
-}
-
-[data-theme="dark"] .auth-stage::before {
-  filter: brightness(0.72) saturate(0.92);
-}
-
-/* Funde as bordas de cima e de baixo do banner com o fundo da tela,
-   para a arte parecer tela cheia e nao uma faixa colada. */
-.auth-stage::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, #f2eafd 0%, transparent 31%, transparent 69%, #f2eafd 100%);
-}
-
-/* No escuro, alem da fusao, um veu para o card destacar do banner */
-[data-theme="dark"] .auth-stage::after {
+/* Painel da arte: o recorte e focado na direita do banner para o
+   estetoscopio ficar sempre visivel, em qualquer largura. */
+.auth-panel {
+  position: relative;
+  min-height: 100dvh;
+  /* Lilas suave de fundo, violeta so nos detalhes da arte */
   background:
-    linear-gradient(180deg, #14102e 0%, transparent 38%, transparent 62%, #0d0a22 100%),
-    radial-gradient(90% 75% at 50% 50%, rgba(11, 8, 32, 0.18) 0%, rgba(11, 8, 32, 0.55) 100%);
+    linear-gradient(180deg, transparent 55%, rgba(233, 228, 251, 0.75) 100%),
+    url("/login-banner.webp") 82% center / cover no-repeat,
+    linear-gradient(100deg, #f6f1ff 0%, #e9e4fb 55%, #d9cdf7 100%);
 }
 
+[data-theme="dark"] .auth-panel {
+  background:
+    linear-gradient(180deg, rgba(11, 8, 32, 0.18) 0%, rgba(11, 8, 32, 0.72) 100%),
+    url("/login-banner.webp") 82% center / cover no-repeat,
+    linear-gradient(100deg, #241b4d 0%, #3a2a78 55%, #171233 100%);
+}
+
+.auth-panel-texto {
+  position: absolute;
+  left: var(--sp-8);
+  right: var(--sp-8);
+  bottom: var(--sp-8);
+  max-width: 46ch;
+  color: #111827;
+}
+
+[data-theme="dark"] .auth-panel-texto {
+  color: #ffffff;
+}
+
+.auth-panel-titulo {
+  margin: 0 0 var(--sp-2);
+  font-family: var(--fonte-titulo);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.auth-panel-sub {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: 1.55;
+  color: rgba(17, 24, 39, 0.72);
+}
+
+[data-theme="dark"] .auth-panel-sub {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Formulario limpo, sem vidro nem sombra pesada */
 .auth-card {
   position: relative;
+  align-self: center;
+  justify-self: center;
   width: min(432px, 100%);
-  padding: var(--sp-8) var(--sp-8) var(--sp-6);
+  padding: var(--sp-8);
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
-  border-radius: var(--raio-gaveta);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: rgba(255, 255, 255, 0.87);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  backdrop-filter: blur(16px) saturate(1.2);
-  box-shadow:
-    0 30px 70px -28px rgba(76, 42, 180, 0.45),
-    0 12px 28px -16px rgba(76, 42, 180, 0.28);
   color: var(--tinta-1);
 }
 
-[data-theme="dark"] .auth-card {
-  border-color: rgba(183, 156, 255, 0.22);
-  background: rgba(19, 16, 42, 0.9);
-  box-shadow:
-    0 30px 70px -24px rgba(0, 0, 0, 0.75),
-    0 0 0 1px rgba(0, 0, 0, 0.25);
-}
-
-/* Painel de "verificando sessao" (App) sobre o mesmo banner */
+/* Painel de "verificando sessao" (App): centralizado na tela toda */
 .auth-stage .panel {
+  grid-column: 1 / -1;
+  place-self: center;
   box-shadow: var(--sombra-flutuante);
 }
 
@@ -1314,33 +1318,36 @@ html.sem-transicao *::after {
   text-decoration: underline;
 }
 
-/* Celular e tablet em pe: banner vira faixa no topo (personagens inteiros,
-   sem recorte feio) e o card sobe por cima da base da faixa. O formulario
-   nunca fica escondido atras da arte. */
-@media (max-width: 640px), (max-width: 960px) and (orientation: portrait) {
+/* Celular e tablet em pe: o painel vira faixa no topo mantendo o
+   estetoscopio visivel, e o formulario vem limpo embaixo, nunca
+   escondido atras da arte. */
+@media (max-width: 900px) {
   .auth-stage {
-    align-items: flex-start;
-    padding: 0 var(--sp-4) var(--sp-6);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 230px auto;
   }
 
-  .auth-stage::before {
-    background-position: center top;
-    background-size: 100% auto;
+  .auth-panel {
+    min-height: 230px;
+    background-position: 82% 38%, 82% 38%, center;
   }
 
-  /* Na faixa do topo nao ha fusao: ela cobriria os personagens */
-  .auth-stage::after {
-    background: none;
+  .auth-panel-texto {
+    left: var(--sp-5);
+    right: var(--sp-5);
+    bottom: var(--sp-4);
   }
 
-  [data-theme="dark"] .auth-stage::after {
-    background: radial-gradient(90% 75% at 50% 50%, rgba(11, 8, 32, 0.18) 0%, rgba(11, 8, 32, 0.55) 100%);
+  .auth-panel-titulo {
+    font-size: 20px;
+  }
+
+  .auth-panel-sub {
+    display: none;
   }
 
   .auth-card {
-    /* Altura da faixa = largura da tela / 3 (banner 3:1); o card cobre
-       so a base dela, deixando recepcao e medico visiveis acima. */
-    margin-top: calc(100vw / 3 - 16px);
+    align-self: start;
     padding: var(--sp-6) var(--sp-5) var(--sp-5);
     gap: var(--sp-4);
   }

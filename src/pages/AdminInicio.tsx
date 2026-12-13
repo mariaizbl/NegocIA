@@ -230,26 +230,15 @@ function useClima(): Clima | null {
   return clima;
 }
 
+/** Clima discreto: so temperatura e condicao em texto com icone.
+ *  Sem nuvem chovendo, sem gotas e sem sol brilhando (pedido da Maria:
+ *  tela inicial seria, movimento so na entrada). */
 function ClimaEfeito({ clima }: { clima: Clima }) {
   const tipo = tipoClima(clima.codigo);
   const Icone =
     tipo === "sol" ? Sun : tipo === "chuva" ? CloudRain : tipo === "garoa" ? CloudDrizzle : tipo === "tempestade" ? CloudLightning : tipo === "neblina" ? CloudFog : clima.dia ? CloudSun : Cloud;
   return (
     <div className="inicio-clima" role="status" aria-label={`Clima: ${clima.temp} graus, ${CLIMA_TEXTO[tipo]} em ${clima.local}`}>
-      {tipo === "sol" && clima.dia && (
-        <span className="inicio-sol" aria-hidden="true">
-          <span className="inicio-sol-raios" />
-          <span className="inicio-sol-centro" />
-        </span>
-      )}
-      {(tipo === "chuva" || tipo === "garoa" || tipo === "tempestade") && (
-        <span className="inicio-chuva" aria-hidden="true">
-          <span className="inicio-nuvem" />
-          {Array.from({ length: 14 }).map((_, i) => (
-            <span key={i} className="inicio-gota" style={{ left: `${6 + i * 6.5}%`, animationDelay: `${(i % 7) * 0.16}s` }} />
-          ))}
-        </span>
-      )}
       <span className="inicio-clima-chip">
         <Icone size={16} aria-hidden="true" />
         {clima.temp}°C · {CLIMA_TEXTO[tipo]} em {clima.local}
@@ -283,18 +272,6 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
     especialidadeClinica: ctx.clinic.specialty || "",
   });
 
-  // Parallax discreto da faixa: camadas se movem poucos pixels com o mouse.
-  function parallaxHero(e: React.MouseEvent<HTMLElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    const y = ((e.clientY - r.top) / r.height - 0.5) * 2;
-    e.currentTarget.style.setProperty("--par-x", x.toFixed(3));
-    e.currentTarget.style.setProperty("--par-y", y.toFixed(3));
-  }
-  function parallaxHeroFim(e: React.MouseEvent<HTMLElement>) {
-    e.currentTarget.style.setProperty("--par-x", "0");
-    e.currentTarget.style.setProperty("--par-y", "0");
-  }
 
   // Atalho: clicar no paciente leva a Agenda Blindada focando nele.
   function irParaAgenda(id: string, startsAt?: string) {
@@ -493,7 +470,7 @@ export function AdminInicio({ ctx, space, accesses, overview }: AdminInicioProps
 
   return (
     <div className="inicio-page">
-      <header className="inicio-hero" onMouseMove={parallaxHero} onMouseLeave={parallaxHeroFim}>
+      <header className="inicio-hero">
         <div className="inicio-hero-texto">
           <p className="inicio-data">{hoje}</p>
           <h1 className="inicio-saudacao">

@@ -217,6 +217,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   return (
     <div className="auth-stage">
+      <aside className="auth-panel" aria-hidden="true">
+        <div className="auth-panel-texto">
+          <p className="auth-panel-titulo">Sua clínica organizada, do agendamento ao retorno.</p>
+          <p className="auth-panel-sub">
+            Agenda, recepção, painel de TV e financeiro em um só lugar, com gestão e controle dos pacientes.
+          </p>
+        </div>
+      </aside>
       <main className="auth-card">
         <button
           type="button"
