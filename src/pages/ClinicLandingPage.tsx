@@ -285,7 +285,7 @@ export const ClinicLandingPage: React.FC<ClinicLandingPageProps> = ({
       cityState || "Atendimento com hora marcada",
       clinic.depositRequired ? "Sinal Pix 100% abatido" : "Confirmação em 1 clique",
       "Pré-triagem digital em 2 min",
-      "Nota fiscal para reembolso",
+      "Remarcação pelo link do agendamento",
     ]),
   );
 
@@ -322,9 +322,9 @@ export const ClinicLandingPage: React.FC<ClinicLandingPageProps> = ({
               "Sim. Pelo link enviado no momento do agendamento você remarca em 1 clique com até 12 horas de antecedência mantendo o sinal.",
           },
           {
-            question: "Vocês emitem nota fiscal para reembolso de convênio?",
+            question: "Posso pagar o restante na clínica?",
             answer:
-              "Sim. Emitimos nota fiscal e relatório clínico completo logo após o atendimento para solicitação de reembolso.",
+              "Sim. O sinal pago no agendamento é abatido do valor final, e o restante pode ser pago na clínica no dia do atendimento.",
           },
         ];
 
@@ -627,8 +627,8 @@ export const ClinicLandingPage: React.FC<ClinicLandingPageProps> = ({
                     <Check size={16} strokeWidth={2.5} />
                   </span>
                   <span>
-                    <strong>Reagendamento fácil e nota fiscal:</strong> altere seu horário em 1
-                    clique com 12h de aviso e receba NF para reembolso.
+                    <strong>Reagendamento fácil:</strong> altere seu horário em 1 clique com
+                    12h de aviso, mantendo o sinal já pago.
                   </span>
                 </li>
               </ul>

@@ -580,7 +580,7 @@ export const TriagePage: React.FC<TriagePageProps> = ({ token }) => {
             <div className="cl-pt-field-grid">
               <div className="cl-pt-field">
                 <label htmlFor="triage-cpf" className="cl-pt-label">
-                  CPF (para recibo ou nota fiscal)
+                  CPF (opcional, para o seu cadastro)
                 </label>
                 <input
                   id="triage-cpf"

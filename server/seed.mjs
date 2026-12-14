@@ -233,8 +233,8 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
             a: "Sim. Pelo próprio link de confirmação que você recebe ao agendar, é possível escolher outro horário livre em 1 clique com até 12 horas de antecedência, mantendo o sinal pago.",
           },
           {
-            q: "Vocês emitem nota fiscal para reembolso de convênio?",
-            a: "Sim. Emitimos nota fiscal médica completa e relatório clínico detalhado logo após a consulta para solicitação de reembolso junto ao seu plano de saúde.",
+            q: "Posso pagar o restante na clínica?",
+            a: "Sim. O sinal pago no agendamento é abatido do valor final, e o restante pode ser pago na clínica no dia do atendimento.",
           },
           {
             q: "O que é a pré-triagem digital?",
@@ -242,7 +242,7 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
           },
         ]),
         tv_notice:
-          "Bem-vindo à Clínica Dra. Helena Vilar · Acompanhe sua chamada no painel. Nota fiscal para reembolso disponível na recepção.",
+          "Bem-vindo à Clínica Dra. Helena Vilar · Acompanhe sua chamada no painel e aguarde ser chamado pelo nome.",
         is_demo: 0,
       },
       {
@@ -292,7 +292,7 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
             author: "Patrícia Lemos",
             role: "Lentes em Porcelana · Google",
             rating: 5,
-            text: "Resultado super natural, ninguém diz que são lentes. Adorei poder escolher o horário pelo celular e receber lembrete automático de manutenção.",
+            text: "Resultado super natural, ninguém diz que são lentes. Adorei poder escolher o horário pelo celular, sem precisar ligar para a clínica.",
           },
         ]),
         faqs_json: JSON.stringify([
@@ -302,7 +302,7 @@ export function seedDatabase(db, { force = false, now = new Date(), withDemoUser
           },
           {
             q: "Posso parcelar planos de tratamento?",
-            a: "Sim, oferecemos parcelamento em até 10x sem juros no cartão ou 10% de desconto à vista no Pix direto pelo link da sua proposta.",
+            a: "As condições de pagamento são combinadas com a clínica na sua proposta. O sinal pago no Pix é abatido do valor final, ou você pode pagar tudo na clínica.",
           },
         ]),
         tv_notice:
